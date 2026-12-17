@@ -1,0 +1,6 @@
+{
+  "name": "Text Bridge",
+  "description": "Dictate or type text on your phone and send it directly to your PC browser.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
