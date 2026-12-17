@@ -799,9 +799,50 @@
         gap: 4px;
         word-break: break-word;
       }
+    #doodle{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;color:#6366f1;opacity:.2}
+    #doodle svg{position:absolute;left:-30px;top:-30px;width:calc(100% + 60px);height:calc(100% + 60px);will-change:transform}
+    @media (prefers-color-scheme: dark){#doodle{color:#a78bfa;opacity:.25}}
+    body>*:not(#doodle){position:relative;z-index:1}
+    .dash{animation:dashMove 1.4s linear infinite}
+    @keyframes dashMove{to{stroke-dashoffset:-14}}
+    @media (prefers-reduced-motion: reduce){.dash{animation:none}}
     </style>
   </head>
   <body>
+    <div id="doodle" aria-hidden="true">
+<svg viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <!-- dotted connection line -->
+  <path id="linkPath" d="M322 265 C 480 150, 700 380, 858 265" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round" class="dash"/>
+
+  <!-- phone doodle with app UI inside -->
+  <g fill="none" stroke="currentColor" stroke-linejoin="round">
+    <rect x="170" y="120" width="150" height="290" rx="26" stroke-width="5"/>
+    <rect x="186" y="156" width="118" height="210" rx="8" stroke-width="3"/>
+    <rect x="196" y="176" width="98" height="20" rx="6" stroke-width="3"/>
+    <rect x="196" y="206" width="98" height="60" rx="6" stroke-width="3"/>
+    <rect x="196" y="276" width="98" height="26" rx="13" stroke-width="3" fill="currentColor" fill-opacity=".45"/>
+  </g>
+
+  <!-- PC doodle with app UI inside -->
+  <g fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="860" y="180" width="260" height="170" rx="14" stroke-width="5"/>
+    <rect x="876" y="196" width="228" height="138" rx="6" stroke-width="3"/>
+    <rect x="896" y="216" width="120" height="16" rx="5" stroke-width="3"/>
+    <rect x="896" y="242" width="188" height="70" rx="6" stroke-width="3"/>
+    <path d="M970 350 V390 M1010 350 V390" stroke-width="5"/>
+    <path d="M920 392 H1060" stroke-width="6"/>
+  </g>
+
+  <!-- simple letter that flies along the line -->
+  <g>
+    <animateMotion dur="7s" repeatCount="indefinite" rotate="auto">
+      <mpath href="#linkPath"/>
+    </animateMotion>
+    <rect x="-20" y="-14" width="40" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="3"/>
+    <path d="M-20 -14 L0 2 L20 -14" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>
+</div>
     <main class="app-main">
       <!-- =================================================================
            PC MODE
@@ -3354,5 +3395,32 @@
         }
       })();
     </script>
+    <script>
+(function(){
+  const layer = document.getElementById('doodle');
+  if (!layer) return;
+  const svg = layer.querySelector('svg');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (reduce.matches) { svg.pauseAnimations(); return; }
+
+  let tx = 0, ty = 0, cx = 0, cy = 0, raf = null;
+
+  window.addEventListener('pointermove', e => {
+    const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+    const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+    tx = -nx * 18;   // moves opposite the cursor
+    ty = -ny * 12;
+    if (!raf) raf = requestAnimationFrame(loop);
+  }, { passive: true });
+
+  function loop() {
+    cx += (tx - cx) * 0.08;
+    cy += (ty - cy) * 0.08;
+    svg.style.transform = 'translate(' + cx.toFixed(2) + 'px,' + cy.toFixed(2) + 'px)';
+    const moving = Math.abs(tx - cx) > 0.05 || Math.abs(ty - cy) > 0.05;
+    raf = moving ? requestAnimationFrame(loop) : null;
+  }
+})();
+</script>
   </body>
 </html>
