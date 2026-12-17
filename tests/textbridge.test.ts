@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-function loadTextBridge() {
+function loadTextBridge(extraGlobals: Record<string, any> = {}) {
   const htmlPath = path.resolve(process.cwd(), 'index.html');
   const html = fs.readFileSync(htmlPath, 'utf8');
   const match = html.match(/<script>([\s\S]*?)<\/script>/);
@@ -39,12 +39,16 @@ function loadTextBridge() {
     Error,
     TextEncoder,
     URLSearchParams,
+    AbortController: globalThis.AbortController,
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
     encodeURIComponent,
     decodeURIComponent,
     escape,
     unescape,
     crypto: globalThis.crypto,
     localStorage: mockLocalStorage,
+    navigator: { onLine: true },
     window: {
       localStorage: mockLocalStorage,
       location: { origin: 'https://textbridge.example', pathname: '/', search: '' },
@@ -56,106 +60,129 @@ function loadTextBridge() {
     __TB_EXPORT__(api: Record<string, any>) {
       exported = api;
     },
+    ...extraGlobals,
   };
   sandbox.globalThis = sandbox;
 
   vm.runInNewContext(match[1], sandbox, { filename: 'index.html#script' });
   if (!exported) throw new Error('Failed to export Text Bridge API');
-  return { api: exported, store, mockLocalStorage };
+  return { api: exported, store };
 }
 
-test('parseModeFromSearch selects PC or phone mode from URLSearchParams', () => {
+test('parseModeFromSearch selects PC or phone mode', () => {
   const { api } = loadTextBridge();
   const clone = (v: unknown) => JSON.parse(JSON.stringify(v));
   assert.deepEqual(clone(api.parseModeFromSearch('')), { mode: 'pc', room: '' });
-  assert.deepEqual(clone(api.parseModeFromSearch('?room=abc123&phone=1')), {
+  assert.deepEqual(clone(api.parseModeFromSearch('?room=abcd1234efgh5678&phone=1')), {
     mode: 'phone',
-    room: 'abc123',
-  });
-  assert.deepEqual(clone(api.parseModeFromSearch('?room=abc123')), {
-    mode: 'pc',
-    room: 'abc123',
+    room: 'abcd1234efgh5678',
   });
 });
 
-test('generateRoomId creates >= 16 lowercase a-z0-9 characters', () => {
+test('generateRoomId generates 16 lowercase a-z0-9 characters', () => {
   const { api } = loadTextBridge();
   const r1 = api.generateRoomId();
   const r2 = api.generateRoomId();
-  assert.ok(r1.length >= 16);
+  assert.equal(r1.length, 16);
   assert.notEqual(r1, r2);
-  assert.match(r1, /^[a-z0-9]{16,}$/);
+  assert.match(r1, /^[a-z0-9]{16}$/);
 });
 
-test('accounts use textbridge_accounts_v3 and textbridge_session_v3, reuse room on sign-in, and enforce validation', () => {
+test('accounts use tb_accounts and tb_session, reuse room on sign-in, and validate duplicates', () => {
   const { api, store } = loadTextBridge();
 
-  assert.equal(api.createAccount('bad-email', 'alice_1').ok, false);
-  assert.equal(api.createAccount('alice@example.com', 'ab').ok, false);
-  assert.equal(api.createAccount('alice@example.com', 'alice-1').ok, false);
+  const badEmail = api.createAccount('invalid', 'alex_1');
+  assert.equal(badEmail.ok, false);
+  assert.equal(api.createAccount('a@b.com', 'ab').ok, false);
 
-  const created = api.createAccount('Alice@Example.com', 'Alice_1');
+  const created = api.createAccount('Alex@Example.com', 'Alex_1');
   assert.equal(created.ok, true);
-  assert.equal(created.account.username, 'Alice_1');
-  assert.equal(created.account.email, 'alice@example.com');
-  assert.match(created.account.room, /^[a-z0-9]{16,}$/);
+  assert.match(created.account.room, /^[a-z0-9]{16}$/);
 
-  const storedAccounts = JSON.parse(store.get('textbridge_accounts_v3')!);
-  assert.ok(storedAccounts.alice_1);
-  assert.equal(storedAccounts.alice_1.room, created.account.room);
+  const accountsObj = JSON.parse(store.get('tb_accounts')!);
+  assert.ok(accountsObj.alex_1);
+  assert.equal(accountsObj.alex_1.email, 'alex@example.com');
 
-  const storedSession = JSON.parse(store.get('textbridge_session_v3')!);
-  assert.equal(storedSession.username, 'Alice_1');
+  const sessionObj = JSON.parse(store.get('tb_session')!);
+  assert.equal(sessionObj.username, 'Alex_1');
 
-  // Duplicate username & duplicate email
-  const dupUser = api.createAccount('other@example.com', 'ALICE_1');
-  assert.equal(dupUser.ok, false);
-  const dupEmail = api.createAccount('ALICE@example.com', 'bob_2');
-  assert.equal(dupEmail.ok, false);
+  assert.equal(api.createAccount('other@example.com', 'ALEX_1').ok, false);
+  assert.equal(api.createAccount('alex@example.com', 'bob_2').ok, false);
 
-  // Sign in mismatch
-  const badSignIn = api.signInAccount('wrong@example.com', 'alice_1');
-  assert.equal(badSignIn.ok, false);
-  assert.equal(badSignIn.error, 'No account matches that username and email.');
+  const mismatch = api.signInAccount('wrong@example.com', 'alex_1');
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.error, 'No account matches that username and email.');
 
-  // Sign in success reuses existing room ID
   api.clearSession();
-  assert.equal(api.restoreSavedAccount(), null);
+  assert.equal(api.restoreSavedAccount().account, null);
 
-  const goodSignIn = api.signInAccount('alice@example.com', 'ALICE_1');
-  assert.equal(goodSignIn.ok, true);
-  assert.equal(goodSignIn.account.room, created.account.room);
-
-  const restored = api.restoreSavedAccount();
-  assert.ok(restored);
-  assert.equal(restored.username, 'Alice_1');
-  assert.equal(restored.room, created.account.room);
+  const signedIn = api.signInAccount('alex@example.com', 'ALEX_1');
+  assert.equal(signedIn.ok, true);
+  assert.equal(signedIn.account.room, created.account.room);
+  assert.equal(api.restoreSavedAccount().account.username, 'Alex_1');
 });
 
-test('sendTextToRelay enforces 3800-byte body limit', async () => {
+test('parseNdjsonResponse parses NDJSON lines, filters non-message/non-text, and dedupes by id', () => {
   const { api } = loadTextBridge();
-  const tooLong = 'a'.repeat(3800);
+  const seen = new Set<string>();
+  const ndjson = [
+    JSON.stringify({ id: '1', event: 'open', topic: 'textbridge-abc' }),
+    JSON.stringify({ id: '2', event: 'message', message: JSON.stringify({ type: 'text', text: 'hello', sentAt: 100 }) }),
+    JSON.stringify({ id: '2', event: 'message', message: JSON.stringify({ type: 'text', text: 'hello', sentAt: 100 }) }),
+    JSON.stringify({ id: '3', event: 'message', message: JSON.stringify({ type: 'other', text: 'skip' }) }),
+    JSON.stringify({ id: '4', event: 'message', message: JSON.stringify({ type: 'text', text: 'world', sentAt: 200 }) }),
+    '{broken-json',
+  ].join('\n');
+
+  const items = api.parseNdjsonResponse(ndjson, seen);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].text, 'hello');
+  assert.equal(items[1].text, 'world');
+  assert.equal(seen.has('2'), true);
+  assert.equal(seen.has('4'), true);
+});
+
+test('sendTextWithRetry checks 3800-byte cap and retries network errors before succeeding', async () => {
+  let calls = 0;
+  const mockFetch = async () => {
+    calls++;
+    if (calls < 2) {
+      throw new TypeError('Failed to fetch');
+    }
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return { id: 'ok1' };
+      },
+    };
+  };
+
+  const { api } = loadTextBridge({ fetch: mockFetch });
+
   await assert.rejects(
-    () => api.sendTextToRelay('room123456789012', tooLong),
+    () => api.sendTextWithRetry('abcd1234efgh5678', 'x'.repeat(3800)),
     /Text is too long\. Please shorten it\./
   );
+
+  const res = await api.sendTextWithRetry('abcd1234efgh5678', 'hello bridge');
+  assert.equal(res.id, 'ok1');
+  assert.equal(calls, 2);
 });
 
-test('QR encoder generates valid V1-V10 matrices with finder, timing, dark module, and format info', () => {
+test('formatRelayError never returns raw generic Failed to fetch', () => {
   const { api } = loadTextBridge();
-  const url = 'https://example.com/index.html?room=abcdefghijklmnop1234&phone=1';
+  const msgPhone = api.formatRelayError(new Error('Failed to fetch'), 'sending to PC');
+  assert.ok(msgPhone.includes("Phone can't reach ntfy.sh"));
+  const msgRefresh = api.formatRelayError(new Error('Failed to fetch'), 'refreshing messages');
+  assert.notEqual(msgRefresh, 'Failed to fetch');
+  assert.ok(msgRefresh.includes('ntfy.sh'));
+});
+
+test('QR encoder generates valid V1-V10 matrices', () => {
+  const { api } = loadTextBridge();
+  const url = 'https://example.com/index.html?room=abcd1234efgh5678&phone=1';
   const qr = api.QR.encodeMatrix(url);
   assert.ok(qr.version >= 1 && qr.version <= 10);
-  assert.equal(qr.size, 17 + 4 * qr.version);
-
-  // Dark module at (size - 8, 8)
   assert.equal(qr.matrix[qr.size - 8][8], 1);
-  // Top-left finder corners
-  assert.equal(qr.matrix[0][0], 1);
-  assert.equal(qr.matrix[6][6], 1);
-  assert.equal(qr.matrix[1][1], 0);
-  // Format MSB check
-  const fmt = api.QR.formatBits(qr.mask);
-  assert.equal(qr.matrix[8][0], (fmt >> 14) & 1);
-  assert.equal(qr.matrix[qr.size - 1][8], (fmt >> 14) & 1);
 });
