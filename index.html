@@ -440,14 +440,15 @@
       .pc-dash-brand-group {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
         flex-wrap: wrap;
       }
 
-      .pc-traffic-note {
-        flex-basis: 100%;
-        font-size: 0.825rem;
-        color: var(--text-muted);
+      .pc-dash-pills {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
       }
 
       .pc-dash-user-group {
@@ -524,7 +525,15 @@
         padding: 16px;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 10px;
+      }
+
+      .chat-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.8rem;
+        color: var(--text-muted);
       }
 
       .chat-text {
@@ -532,6 +541,13 @@
         word-break: break-word;
         font-size: 1rem;
         color: var(--text-primary);
+      }
+
+      .chat-text.is-clamped {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
 
       .chat-actions {
@@ -652,10 +668,135 @@
         flex-shrink: 0;
       }
 
-      .phone-diagnostics {
-        margin-top: auto;
-        padding-top: 4px;
+      .outbox-banner {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--dot-warn);
+        background: rgba(217, 119, 6, 0.12);
+        border: 1px solid rgba(217, 119, 6, 0.30);
+        border-radius: var(--radius-control);
+        padding: 8px 12px;
+      }
+
+      .history-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .history-item {
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-control);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .history-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .history-time {
         font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+
+      .history-badge {
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 2px 9px;
+        border-radius: 999px;
+      }
+
+      .history-badge.status-sent {
+        color: var(--success-text);
+        background: var(--success-bg);
+        border: 1px solid var(--success-border);
+      }
+
+      .history-badge.status-pending {
+        color: var(--dot-warn);
+        background: rgba(217, 119, 6, 0.14);
+        border: 1px solid rgba(217, 119, 6, 0.32);
+      }
+
+      .history-badge.status-failed {
+        color: var(--error-text);
+        background: var(--error-bg);
+        border: 1px solid var(--error-border);
+      }
+
+      .history-text {
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 0.95rem;
+        color: var(--text-primary);
+      }
+
+      .history-text.is-clamped {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .history-error {
+        font-size: 0.8rem;
+        color: var(--error-text);
+        word-break: break-word;
+      }
+
+      .history-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .diag-section {
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .diag-heading {
+        font-size: 0.9rem;
+        font-weight: 650;
+        color: var(--text-secondary);
+        margin: 0;
+      }
+
+      .diag-log {
+        list-style: none;
+        margin: 0;
+        padding: 10px 12px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-control);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.78rem;
+        line-height: 1.45;
+        color: var(--text-secondary);
+        max-height: 200px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
         word-break: break-word;
       }
     </style>
@@ -718,16 +859,21 @@
           <header class="pc-dash-header card-enter">
             <div class="pc-dash-brand-group">
               <h1 class="brand-title">Text Bridge</h1>
-              <div id="pc-status-pill" class="status-pill state-warn" role="status" aria-live="polite">
-                <span class="status-dot" aria-hidden="true"></span>
-                <span id="pc-status-text">Reconnecting...</span>
+              <div class="pc-dash-pills">
+                <div id="pc-relay-pill" class="status-pill state-warn" role="status" aria-live="polite">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span id="pc-relay-text">Relay: Reconnecting...</span>
+                </div>
+                <div id="pc-phone-pill" class="status-pill state-warn" role="status" aria-live="polite">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span id="pc-phone-text">Phone: Not seen yet</span>
+                </div>
               </div>
             </div>
             <div class="pc-dash-user-group">
               <span class="signed-in-text">Signed in as <strong id="pc-signed-in-user"></strong></span>
               <button id="pc-signout-btn" type="button" class="btn btn-secondary btn-sm">Sign out</button>
             </div>
-            <p id="pc-traffic-note" class="pc-traffic-note" aria-live="polite" hidden></p>
           </header>
 
           <div class="stack-lg">
@@ -740,10 +886,10 @@
             <!-- Chat panel -->
             <section class="card card-enter" aria-labelledby="pc-chat-heading">
               <div class="panel-top">
-                <h2 id="pc-chat-heading" class="card-title">Received Text</h2>
-                <button id="pc-clear-btn" type="button" class="btn btn-secondary btn-sm" aria-label="Clear all received texts">Clear all</button>
+                <h2 id="pc-chat-heading" class="card-title">Messages received</h2>
+                <button id="pc-clear-btn" type="button" class="btn btn-secondary btn-sm" aria-label="Clear all received messages">Clear all</button>
               </div>
-              <div id="pc-empty-state" class="empty-state">Nothing received yet. Send text from your phone.</div>
+              <div id="pc-empty-state" class="empty-state">No messages received yet. Send text from your phone.</div>
               <ul id="pc-chat-list" class="chat-list" aria-live="polite" hidden></ul>
             </section>
 
@@ -795,6 +941,8 @@
             <textarea id="phone-textarea" class="phone-textarea" placeholder="Type here or tap Dictate"></textarea>
           </div>
 
+          <div id="phone-outbox-status" class="outbox-banner" role="status" aria-live="polite" hidden></div>
+
           <div class="phone-actions">
             <button id="phone-dictate-btn" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Start or stop voice dictation">
               <span id="phone-rec-dot" class="rec-dot" aria-hidden="true" hidden></span>
@@ -807,7 +955,19 @@
           <div id="phone-send-feedback" class="feedback" aria-live="polite" hidden></div>
         </section>
 
-        <p id="phone-diagnostics" class="muted-note phone-diagnostics" aria-live="polite">Diagnostics: Ready. No send attempts yet.</p>
+        <section id="phone-history-card" class="card card-enter" aria-labelledby="phone-history-heading">
+          <div class="panel-top">
+            <h2 id="phone-history-heading" class="card-title">Diagnostics and history</h2>
+            <button id="phone-clear-history-btn" type="button" class="btn btn-secondary btn-sm">Clear history</button>
+          </div>
+          <div id="phone-history-empty" class="empty-state">No messages sent yet.</div>
+          <ul id="phone-history-list" class="history-list" aria-live="polite" hidden></ul>
+
+          <div class="diag-section">
+            <h3 class="diag-heading">Diagnostic log</h3>
+            <ul id="phone-diag-log" class="diag-log" aria-live="polite"></ul>
+          </div>
+        </section>
       </section>
     </main>
 
@@ -821,6 +981,9 @@
         var CONFIG = {
           ACCOUNTS_KEY: 'tb_accounts',
           SESSION_KEY: 'tb_session',
+          OUTBOX_KEY: 'tb_outbox',
+          HISTORY_KEY: 'tb_history',
+          RECEIVED_KEY: 'tb_received',
           NTFY_ORIGIN: 'https://ntfy.sh',
           TOPIC_PREFIX: 'textbridge-',
           ROOM_LENGTH: 16,
@@ -828,9 +991,15 @@
           EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
           USERNAME_REGEX: /^[A-Za-z0-9_]{3,20}$/,
           MAX_BODY_BYTES: 3800,
-          SEND_TIMEOUT_MS: 15000,
-          POLL_TIMEOUT_MS: 15000,
-          RETRY_DELAYS_MS: [1000, 2000],
+          SEND_TIMEOUT_MS: 20000,
+          POLL_TIMEOUT_MS: 20000,
+          RETRY_DELAYS_MS: [2000, 4000, 8000, 16000, 32000],
+          PRESENCE_INTERVAL_MS: 30000,
+          PHONE_ONLINE_WINDOW_MS: 90000,
+          PHONE_PILL_REFRESH_MS: 15000,
+          HISTORY_LIMIT: 100,
+          RECEIVED_LIMIT: 200,
+          DIAG_LOG_LIMIT: 20,
           RECONNECT_BASE_MS: 3000,
           RECONNECT_MAX_MS: 30000
         };
@@ -886,6 +1055,26 @@
             out += chars.charAt(Math.floor(Math.random() * chars.length));
           }
           return out;
+        }
+
+        function generateMessageId() {
+          var chars = CONFIG.ROOM_ALPHABET;
+          var len = 16;
+          var out = '';
+          if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+            var limit = Math.floor(256 / chars.length) * chars.length;
+            var buf = new Uint8Array(len * 2);
+            while (out.length < len) {
+              crypto.getRandomValues(buf);
+              for (var i = 0; i < buf.length && out.length < len; i++) {
+                if (buf[i] < limit) {
+                  out += chars.charAt(buf[i] % chars.length);
+                }
+              }
+            }
+            return out;
+          }
+          return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
         }
 
         /* ===================================================================
@@ -949,6 +1138,62 @@
           } catch (e) {
             return { ok: false, error: 'Could not clear session from browser storage.' };
           }
+        }
+
+        function readJsonArray(key, storage) {
+          var store = storage || window.localStorage;
+          try {
+            var raw = store.getItem(key);
+            if (!raw) return [];
+            var parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (e) {
+            return [];
+          }
+        }
+
+        function writeJsonArray(key, arr, limit, storage) {
+          var store = storage || window.localStorage;
+          try {
+            var sliced = typeof limit === 'number' ? arr.slice(0, limit) : arr.slice();
+            store.setItem(key, JSON.stringify(sliced));
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+
+        function readOutbox(storage) {
+          return readJsonArray(CONFIG.OUTBOX_KEY, storage);
+        }
+
+        function writeOutbox(items, storage) {
+          return writeJsonArray(CONFIG.OUTBOX_KEY, items, undefined, storage);
+        }
+
+        function readHistory(storage) {
+          return readJsonArray(CONFIG.HISTORY_KEY, storage);
+        }
+
+        function writeHistory(items, storage) {
+          return writeJsonArray(CONFIG.HISTORY_KEY, items, CONFIG.HISTORY_LIMIT, storage);
+        }
+
+        function readReceived(room, storage) {
+          var all = readJsonArray(CONFIG.RECEIVED_KEY, storage);
+          if (!room) return all;
+          return all.filter(function (item) {
+            return item && (!item.room || item.room === room);
+          });
+        }
+
+        function writeReceived(room, roomItems, storage) {
+          var existing = readJsonArray(CONFIG.RECEIVED_KEY, storage);
+          var otherRooms = existing.filter(function (item) {
+            return item && item.room && item.room !== room;
+          });
+          var combined = roomItems.concat(otherRooms);
+          return writeJsonArray(CONFIG.RECEIVED_KEY, combined, CONFIG.RECEIVED_LIMIT, storage);
         }
 
         /* ===================================================================
@@ -1075,6 +1320,13 @@
           return name + ' - ' + msg;
         }
 
+        function formatSendErrorMessage(err) {
+          if (err && err.name === 'AbortError') {
+            return 'Timed out waiting for the network. Your text is saved and will retry.';
+          }
+          return formatRealError(err);
+        }
+
         function isRelayMessageEvent(rawLine) {
           try {
             var outer = JSON.parse(rawLine);
@@ -1088,17 +1340,39 @@
           try {
             var outer = JSON.parse(rawLine);
             if (!outer || outer.event !== 'message') return null;
-            if (typeof outer.id === 'string') {
-              if (seenIds.has(outer.id)) return null;
-              seenIds.add(outer.id);
-            }
             if (typeof outer.message !== 'string') return null;
             var inner = JSON.parse(outer.message);
-            if (!inner || inner.type !== 'text' || typeof inner.text !== 'string') return null;
+            if (!inner || (inner.type !== 'text' && inner.type !== 'presence')) return null;
+
+            var msgId = (typeof inner.id === 'string' && inner.id)
+              ? inner.id
+              : (typeof outer.id === 'string' && outer.id ? outer.id : '');
+
+            if (seenIds) {
+              if (msgId && seenIds.has(msgId)) return null;
+              if (typeof outer.id === 'string' && seenIds.has(outer.id)) return null;
+              if (msgId) seenIds.add(msgId);
+              if (typeof outer.id === 'string') seenIds.add(outer.id);
+            }
+
+            var sentAt = (typeof inner.sentAt === 'number' && isFinite(inner.sentAt))
+              ? inner.sentAt
+              : (typeof outer.time === 'number' && isFinite(outer.time) ? outer.time * 1000 : Date.now());
+
+            if (inner.type === 'presence') {
+              return {
+                kind: 'presence',
+                id: msgId || (String(Date.now()) + '_' + Math.random()),
+                sentAt: sentAt
+              };
+            }
+
+            if (typeof inner.text !== 'string') return null;
             return {
-              id: outer.id || String(Date.now()) + '_' + Math.random(),
+              kind: 'text',
+              id: msgId || (String(Date.now()) + '_' + Math.random()),
               text: inner.text,
-              sentAt: inner.sentAt || outer.time || Date.now()
+              sentAt: sentAt
             };
           } catch (e) {
             return null;
@@ -1107,8 +1381,11 @@
 
         function parseNdjsonResponse(rawText, seenIds) {
           var lines = String(rawText || '').split(/\r?\n/);
-          var results = [];
+          var items = [];
           var checkedCount = 0;
+          var latestPresenceAt = null;
+          var latestActivityAt = null;
+
           for (var i = 0; i < lines.length; i++) {
             var line = lines[i].trim();
             if (!line) continue;
@@ -1116,11 +1393,25 @@
               checkedCount++;
             }
             var parsed = parseOuterRelayRecord(line, seenIds);
-            if (parsed) results.push(parsed);
+            if (parsed) {
+              if (latestActivityAt === null || parsed.sentAt > latestActivityAt) {
+                latestActivityAt = parsed.sentAt;
+              }
+              if (parsed.kind === 'presence') {
+                if (latestPresenceAt === null || parsed.sentAt > latestPresenceAt) {
+                  latestPresenceAt = parsed.sentAt;
+                }
+              } else if (parsed.kind === 'text') {
+                items.push(parsed);
+              }
+            }
           }
+
           return {
             checkedCount: checkedCount,
-            items: results
+            items: items,
+            latestPresenceAt: latestPresenceAt,
+            latestActivityAt: latestActivityAt
           };
         }
 
@@ -1149,13 +1440,8 @@
           });
         }
 
-        function sendTextWithRetry(room, text) {
-          var payload = JSON.stringify({
-            type: 'text',
-            text: text,
-            sentAt: Date.now()
-          });
-
+        function postRelayPayload(room, bodyObj, timeoutMs) {
+          var payload = JSON.stringify(bodyObj);
           if (utf8ByteLength(payload) > CONFIG.MAX_BODY_BYTES) {
             var lenErr = new Error('Text is too long. Please shorten it.');
             lenErr.isLengthError = true;
@@ -1163,45 +1449,21 @@
           }
 
           var url = CONFIG.NTFY_ORIGIN + '/' + encodeURIComponent(buildTopic(room));
-
-          function attemptCorsPost(attemptIndex) {
-            return fetchWithTimeout(url, {
-              method: 'POST',
-              body: payload,
-              mode: 'cors',
-              headers: {
-                'Content-Type': 'text/plain'
-              }
-            }, CONFIG.SEND_TIMEOUT_MS).then(function (res) {
-              if (!res.ok) {
-                var httpErr = new Error('HTTP ' + res.status + (res.statusText ? ' ' + res.statusText : ''));
-                httpErr.isHttpError = true;
-                httpErr.status = res.status;
-                throw httpErr;
-              }
-              return { mode: 'cors', fallback: false };
-            }).catch(function (err) {
-              if (attemptIndex < CONFIG.RETRY_DELAYS_MS.length) {
-                return delayMs(CONFIG.RETRY_DELAYS_MS[attemptIndex]).then(function () {
-                  return attemptCorsPost(attemptIndex + 1);
-                });
-              }
-              throw err;
-            });
-          }
-
-          function attemptNoCorsFallback() {
-            return fetchWithTimeout(url, {
-              method: 'POST',
-              body: payload,
-              mode: 'no-cors'
-            }, CONFIG.SEND_TIMEOUT_MS).then(function () {
-              return { mode: 'no-cors', fallback: true };
-            });
-          }
-
-          return attemptCorsPost(0).catch(function () {
-            return attemptNoCorsFallback();
+          return fetchWithTimeout(url, {
+            method: 'POST',
+            body: payload,
+            mode: 'cors',
+            headers: {
+              'Content-Type': 'text/plain'
+            }
+          }, timeoutMs || CONFIG.SEND_TIMEOUT_MS).then(function (res) {
+            if (!res.ok) {
+              var httpErr = new Error('HTTP ' + res.status + (res.statusText ? ' ' + res.statusText : ''));
+              httpErr.isHttpError = true;
+              httpErr.status = res.status;
+              throw httpErr;
+            }
+            return { ok: true, id: bodyObj.id, sentAt: bodyObj.sentAt };
           });
         }
 
@@ -1732,9 +1994,10 @@
           var signupUsername = document.getElementById('pc-signup-username');
           var signupFeedback = document.getElementById('pc-signup-feedback');
 
-          var statusPillEl = document.getElementById('pc-status-pill');
-          var statusTextEl = document.getElementById('pc-status-text');
-          var trafficNoteEl = document.getElementById('pc-traffic-note');
+          var relayPillEl = document.getElementById('pc-relay-pill');
+          var relayTextEl = document.getElementById('pc-relay-text');
+          var phonePillEl = document.getElementById('pc-phone-pill');
+          var phoneTextEl = document.getElementById('pc-phone-text');
           var signedInUserEl = document.getElementById('pc-signed-in-user');
           var signoutBtn = document.getElementById('pc-signout-btn');
 
@@ -1755,14 +2018,26 @@
 
           var activeAccount = null;
           var chatItems = [];
+          var expandedIds = new Set();
           var seenMessageIds = new Set();
           var eventSource = null;
           var reconnectTimer = null;
           var reconnectDelay = CONFIG.RECONNECT_BASE_MS;
           var refreshCooldownTimer = null;
           var refreshMsgTimer = null;
+          var phonePillTimer = null;
+          var lastPhoneSeenMs = null;
+          var lastPhoneActivityMs = null;
 
           pcModeEl.hidden = false;
+
+          function formatShortTime(ts) {
+            try {
+              return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            } catch (e) {
+              return '';
+            }
+          }
 
           function closeRelayConnection() {
             if (reconnectTimer) {
@@ -1777,16 +2052,49 @@
             }
           }
 
-          function updatePcPill() {
+          function stopPhonePillTimer() {
+            if (phonePillTimer) {
+              clearInterval(phonePillTimer);
+              phonePillTimer = null;
+            }
+          }
+
+          function updateRelayPill() {
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-              setPillState(statusPillEl, statusTextEl, 'Offline', 'state-err');
+              setPillState(relayPillEl, relayTextEl, 'Relay: Offline', 'state-err');
               return;
             }
             if (eventSource && eventSource.readyState === 1) {
-              setPillState(statusPillEl, statusTextEl, 'Connected', 'state-ok');
+              setPillState(relayPillEl, relayTextEl, 'Relay: Live', 'state-ok');
               return;
             }
-            setPillState(statusPillEl, statusTextEl, 'Reconnecting...', 'state-warn');
+            setPillState(relayPillEl, relayTextEl, 'Relay: Reconnecting...', 'state-warn');
+          }
+
+          function formatPhonePresence(seenMs, nowMs) {
+            if (typeof seenMs !== 'number' || !isFinite(seenMs)) {
+              return { label: 'Phone: Not seen yet', stateClass: 'state-warn' };
+            }
+            var ageMs = Math.max(0, (nowMs || Date.now()) - seenMs);
+            if (ageMs < CONFIG.PHONE_ONLINE_WINDOW_MS) {
+              return { label: 'Phone: Online', stateClass: 'state-ok' };
+            }
+            var mins = Math.max(1, Math.floor(ageMs / 60000));
+            if (mins < 60) {
+              return { label: 'Phone: Last seen ' + mins + ' min ago', stateClass: 'state-warn' };
+            }
+            var hrs = Math.floor(mins / 60);
+            return { label: 'Phone: Last seen ' + hrs + ' hr ago', stateClass: 'state-warn' };
+          }
+
+          function updatePhonePill() {
+            var info = formatPhonePresence(lastPhoneSeenMs, Date.now());
+            setPillState(phonePillEl, phoneTextEl, info.label, info.stateClass);
+          }
+
+          function persistReceived() {
+            if (!activeAccount) return;
+            writeReceived(activeAccount.room, chatItems);
           }
 
           function renderChatList(animateTop) {
@@ -1808,13 +2116,37 @@
                 var li = document.createElement('li');
                 li.className = 'chat-item' + (animateTop && idx === 0 ? ' item-enter' : '');
 
+                var meta = document.createElement('div');
+                meta.className = 'chat-meta';
+                var timeSpan = document.createElement('span');
+                timeSpan.textContent = formatShortTime(entry.sentAt);
+                meta.appendChild(timeSpan);
+                li.appendChild(meta);
+
+                var isExpanded = expandedIds.has(entry.id);
                 var p = document.createElement('p');
-                p.className = 'chat-text';
+                p.className = 'chat-text' + (isExpanded ? '' : ' is-clamped');
                 p.textContent = entry.text;
                 li.appendChild(p);
 
                 var actions = document.createElement('div');
                 actions.className = 'chat-actions';
+
+                var expandBtn = document.createElement('button');
+                expandBtn.type = 'button';
+                expandBtn.className = 'btn btn-secondary btn-sm';
+                expandBtn.textContent = isExpanded ? 'Collapse' : 'Expand';
+                expandBtn.addEventListener('click', function () {
+                  if (expandedIds.has(entry.id)) {
+                    expandedIds.delete(entry.id);
+                    p.classList.add('is-clamped');
+                    expandBtn.textContent = 'Expand';
+                  } else {
+                    expandedIds.add(entry.id);
+                    p.classList.remove('is-clamped');
+                    expandBtn.textContent = 'Collapse';
+                  }
+                });
 
                 var copyBtn = document.createElement('button');
                 copyBtn.type = 'button';
@@ -1838,12 +2170,15 @@
                 deleteBtn.textContent = 'Delete';
                 deleteBtn.setAttribute('aria-label', 'Delete message ' + (idx + 1));
                 deleteBtn.addEventListener('click', function () {
+                  expandedIds.delete(entry.id);
                   chatItems = chatItems.filter(function (item) {
                     return item.id !== entry.id;
                   });
+                  persistReceived();
                   renderChatList(false);
                 });
 
+                actions.appendChild(expandBtn);
                 actions.appendChild(copyBtn);
                 actions.appendChild(deleteBtn);
                 li.appendChild(actions);
@@ -1852,9 +2187,22 @@
             }
           }
 
-          function addIncomingMessage(record) {
-            chatItems.unshift(record);
-            renderChatList(true);
+          function addIncomingMessage(record, shouldRender) {
+            if (!activeAccount) return;
+            var storedEntry = {
+              id: record.id,
+              room: activeAccount.room,
+              text: record.text,
+              sentAt: record.sentAt
+            };
+            chatItems.unshift(storedEntry);
+            if (chatItems.length > CONFIG.RECEIVED_LIMIT) {
+              chatItems = chatItems.slice(0, CONFIG.RECEIVED_LIMIT);
+            }
+            persistReceived();
+            if (shouldRender !== false) {
+              renderChatList(true);
+            }
           }
 
           function openLiveEventSource(room) {
@@ -1862,11 +2210,11 @@
             if (!room) return;
 
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-              setPillState(statusPillEl, statusTextEl, 'Offline', 'state-err');
+              updateRelayPill();
               return;
             }
 
-            setPillState(statusPillEl, statusTextEl, 'Reconnecting...', 'state-warn');
+            setPillState(relayPillEl, relayTextEl, 'Relay: Reconnecting...', 'state-warn');
             var sseUrl = CONFIG.NTFY_ORIGIN + '/' + encodeURIComponent(buildTopic(room)) + '/sse?since=12h';
 
             try {
@@ -1878,27 +2226,31 @@
 
             eventSource.onopen = function () {
               reconnectDelay = CONFIG.RECONNECT_BASE_MS;
-              setPillState(statusPillEl, statusTextEl, 'Connected', 'state-ok');
+              setPillState(relayPillEl, relayTextEl, 'Relay: Live', 'state-ok');
             };
 
             eventSource.onmessage = function (event) {
-              if (isRelayMessageEvent(event.data)) {
-                trafficNoteEl.textContent = 'Incoming message received at ' + new Date().toLocaleTimeString();
-                trafficNoteEl.hidden = false;
-              }
               var parsed = parseOuterRelayRecord(event.data, seenMessageIds);
-              if (parsed) {
-                addIncomingMessage(parsed);
+              if (!parsed) return;
+              if (lastPhoneActivityMs === null || parsed.sentAt > lastPhoneActivityMs) {
+                lastPhoneActivityMs = parsed.sentAt;
+              }
+              if (parsed.kind === 'presence') {
+                if (lastPhoneSeenMs === null || parsed.sentAt > lastPhoneSeenMs) {
+                  lastPhoneSeenMs = parsed.sentAt;
+                  updatePhonePill();
+                }
+              } else if (parsed.kind === 'text') {
+                addIncomingMessage(parsed, true);
               }
             };
 
             eventSource.onerror = function () {
               closeRelayConnection();
+              updateRelayPill();
               if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                setPillState(statusPillEl, statusTextEl, 'Offline', 'state-err');
                 return;
               }
-              setPillState(statusPillEl, statusTextEl, 'Reconnecting...', 'state-warn');
               scheduleReconnect(room);
             };
           }
@@ -1928,24 +2280,39 @@
               refreshMsgTimer = setTimeout(function () {
                 refreshFeedbackEl.hidden = true;
                 refreshFeedbackEl.textContent = '';
-              }, 1500);
+              }, 3000);
             }
           }
 
           function openDashboard(account) {
             activeAccount = account;
             closeRelayConnection();
+            stopPhonePillTimer();
+            expandedIds = new Set();
             seenMessageIds = new Set();
-            chatItems = [];
+            lastPhoneSeenMs = null;
+            lastPhoneActivityMs = null;
+
+            chatItems = readReceived(account.room);
+            for (var i = 0; i < chatItems.length; i++) {
+              if (chatItems[i] && chatItems[i].id) {
+                seenMessageIds.add(chatItems[i].id);
+              }
+              if (chatItems[i] && typeof chatItems[i].sentAt === 'number') {
+                if (lastPhoneActivityMs === null || chatItems[i].sentAt > lastPhoneActivityMs) {
+                  lastPhoneActivityMs = chatItems[i].sentAt;
+                }
+              }
+            }
+
             reconnectDelay = CONFIG.RECONNECT_BASE_MS;
 
             authScreen.hidden = true;
             dashboardEl.hidden = false;
 
             signedInUserEl.textContent = account.username;
-            trafficNoteEl.textContent = '';
-            trafficNoteEl.hidden = true;
             renderChatList(false);
+            updatePhonePill();
             refreshFeedbackEl.hidden = true;
             refreshFeedbackEl.textContent = '';
 
@@ -1963,13 +2330,13 @@
             }
 
             openLiveEventSource(account.room);
+            phonePillTimer = setInterval(updatePhonePill, CONFIG.PHONE_PILL_REFRESH_MS);
           }
 
           function returnToSignIn() {
             activeAccount = null;
             closeRelayConnection();
-            trafficNoteEl.textContent = '';
-            trafficNoteEl.hidden = true;
+            stopPhonePillTimer();
             dashboardEl.hidden = true;
             authScreen.hidden = false;
             clearFeedback(signinFeedback);
@@ -2016,25 +2383,40 @@
               refreshBtn.disabled = false;
             }, 1000);
 
-            reconnectDelay = CONFIG.RECONNECT_BASE_MS;
-            openLiveEventSource(activeAccount.room);
+            if (!eventSource || eventSource.readyState === 2) {
+              reconnectDelay = CONFIG.RECONNECT_BASE_MS;
+              openLiveEventSource(activeAccount.room);
+            }
 
             pollCachedMessages(activeAccount.room, seenMessageIds).then(function (result) {
               for (var i = 0; i < result.items.length; i++) {
-                addIncomingMessage(result.items[i]);
+                addIncomingMessage(result.items[i], false);
               }
-              if (result.checkedCount > 0) {
-                trafficNoteEl.textContent = 'Refreshed ' + result.checkedCount + ' message(s) at ' + new Date().toLocaleTimeString();
-                trafficNoteEl.hidden = false;
+              if (result.items.length > 0) {
+                renderChatList(true);
               }
-              showRefreshStatus('Refreshed: ' + result.checkedCount + ' messages checked', false);
+              if (result.latestPresenceAt !== null && (lastPhoneSeenMs === null || result.latestPresenceAt > lastPhoneSeenMs)) {
+                lastPhoneSeenMs = result.latestPresenceAt;
+              }
+              if (result.latestActivityAt !== null && (lastPhoneActivityMs === null || result.latestActivityAt > lastPhoneActivityMs)) {
+                lastPhoneActivityMs = result.latestActivityAt;
+              }
+              updateRelayPill();
+              updatePhonePill();
+
+              var activityLabel = lastPhoneActivityMs !== null ? formatShortTime(lastPhoneActivityMs) : 'none';
+              showRefreshStatus('Refreshed: ' + result.items.length + ' new, last phone activity ' + activityLabel, false);
             }).catch(function (err) {
+              updateRelayPill();
+              updatePhonePill();
               showRefreshStatus(formatRealError(err), true);
             });
           });
 
           clearBtn.addEventListener('click', function () {
             chatItems = [];
+            expandedIds = new Set();
+            persistReceived();
             renderChatList(false);
           });
 
@@ -2089,7 +2471,7 @@
           window.addEventListener('offline', function () {
             if (activeAccount) {
               closeRelayConnection();
-              updatePcPill();
+              updateRelayPill();
             }
           });
 
@@ -2217,29 +2599,378 @@
           var invalidRoomEl = document.getElementById('phone-invalid-room');
           var composerCardEl = document.getElementById('phone-composer-card');
           var textareaEl = document.getElementById('phone-textarea');
+          var outboxStatusEl = document.getElementById('phone-outbox-status');
           var dictateBtn = document.getElementById('phone-dictate-btn');
           var dictateLabelEl = document.getElementById('phone-dictate-label');
           var recDotEl = document.getElementById('phone-rec-dot');
           var sendBtn = document.getElementById('phone-send-btn');
           var speechFeedbackEl = document.getElementById('phone-speech-feedback');
           var sendFeedbackEl = document.getElementById('phone-send-feedback');
-          var diagnosticsEl = document.getElementById('phone-diagnostics');
+          var historyCardEl = document.getElementById('phone-history-card');
+          var clearHistoryBtn = document.getElementById('phone-clear-history-btn');
+          var historyEmptyEl = document.getElementById('phone-history-empty');
+          var historyListEl = document.getElementById('phone-history-list');
+          var diagLogEl = document.getElementById('phone-diag-log');
+
+          var inFlightIds = new Set();
+          var retryTimers = new Map();
+          var expandedHistoryIds = new Set();
+          var diagEntries = [];
+          var presenceTimer = null;
 
           phoneModeEl.hidden = false;
           setPillState(statusPillEl, statusTextEl, 'Ready', 'state-ok');
 
-          function setDiagnostics(summary) {
-            if (!diagnosticsEl) return;
-            diagnosticsEl.textContent = 'Diagnostics: ' + summary + ' (' + new Date().toLocaleTimeString() + ')';
+          function formatHms(ts) {
+            try {
+              return new Date(ts || Date.now()).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+              });
+            } catch (e) {
+              return '';
+            }
           }
+
+          function addDiagLog(eventText) {
+            var line = formatHms(Date.now()) + ' ' + eventText;
+            diagEntries.unshift(line);
+            if (diagEntries.length > CONFIG.DIAG_LOG_LIMIT) {
+              diagEntries = diagEntries.slice(0, CONFIG.DIAG_LOG_LIMIT);
+            }
+            renderDiagLog();
+          }
+
+          function renderDiagLog() {
+            if (!diagLogEl) return;
+            while (diagLogEl.firstChild) {
+              diagLogEl.removeChild(diagLogEl.firstChild);
+            }
+            if (diagEntries.length === 0) {
+              var emptyLi = document.createElement('li');
+              emptyLi.textContent = 'No events yet.';
+              diagLogEl.appendChild(emptyLi);
+              return;
+            }
+            for (var i = 0; i < diagEntries.length; i++) {
+              var li = document.createElement('li');
+              li.textContent = diagEntries[i];
+              diagLogEl.appendChild(li);
+            }
+          }
+
+          function renderOutboxBanner() {
+            if (!outboxStatusEl) return;
+            var outbox = readOutbox().filter(function (item) {
+              return item && item.room === room;
+            });
+            if (outbox.length === 0) {
+              outboxStatusEl.textContent = '';
+              outboxStatusEl.hidden = true;
+              return;
+            }
+            outboxStatusEl.textContent = outbox.length === 1
+              ? '1 message waiting to send'
+              : outbox.length + ' messages waiting to send';
+            outboxStatusEl.hidden = false;
+          }
+
+          function renderHistoryList() {
+            if (!historyListEl || !historyEmptyEl) return;
+            var items = readHistory();
+            while (historyListEl.firstChild) {
+              historyListEl.removeChild(historyListEl.firstChild);
+            }
+
+            if (items.length === 0) {
+              historyEmptyEl.hidden = false;
+              historyListEl.hidden = true;
+              return;
+            }
+
+            historyEmptyEl.hidden = true;
+            historyListEl.hidden = false;
+
+            for (var i = 0; i < items.length; i++) {
+              (function (entry) {
+                var li = document.createElement('li');
+                li.className = 'history-item';
+
+                var top = document.createElement('div');
+                top.className = 'history-top';
+
+                var timeSpan = document.createElement('span');
+                timeSpan.className = 'history-time';
+                timeSpan.textContent = formatHms(entry.sentAt);
+
+                var badge = document.createElement('span');
+                var statusVal = entry.status === 'Sent' || entry.status === 'Failed' ? entry.status : 'Pending';
+                badge.className = 'history-badge status-' + statusVal.toLowerCase();
+                badge.textContent = statusVal;
+
+                top.appendChild(timeSpan);
+                top.appendChild(badge);
+                li.appendChild(top);
+
+                var isExpanded = expandedHistoryIds.has(entry.id);
+                var p = document.createElement('p');
+                p.className = 'history-text' + (isExpanded ? '' : ' is-clamped');
+                p.textContent = entry.text;
+                li.appendChild(p);
+
+                if (statusVal === 'Failed' && entry.error) {
+                  var errLine = document.createElement('p');
+                  errLine.className = 'history-error';
+                  errLine.textContent = entry.error;
+                  li.appendChild(errLine);
+                }
+
+                var actions = document.createElement('div');
+                actions.className = 'history-actions';
+
+                var expandBtn = document.createElement('button');
+                expandBtn.type = 'button';
+                expandBtn.className = 'btn btn-secondary btn-sm';
+                expandBtn.textContent = isExpanded ? 'Collapse' : 'Expand';
+                expandBtn.addEventListener('click', function () {
+                  if (expandedHistoryIds.has(entry.id)) {
+                    expandedHistoryIds.delete(entry.id);
+                    p.classList.add('is-clamped');
+                    expandBtn.textContent = 'Expand';
+                  } else {
+                    expandedHistoryIds.add(entry.id);
+                    p.classList.remove('is-clamped');
+                    expandBtn.textContent = 'Collapse';
+                  }
+                });
+
+                var reuseBtn = document.createElement('button');
+                reuseBtn.type = 'button';
+                reuseBtn.className = 'btn btn-secondary btn-sm';
+                reuseBtn.textContent = 'Reuse';
+                reuseBtn.addEventListener('click', function () {
+                  textareaEl.value = entry.text;
+                  try {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  } catch (e) {
+                    window.scrollTo(0, 0);
+                  }
+                  textareaEl.focus();
+                });
+
+                actions.appendChild(expandBtn);
+                actions.appendChild(reuseBtn);
+                li.appendChild(actions);
+                historyListEl.appendChild(li);
+              })(items[i]);
+            }
+          }
+
+          function addHistoryEntry(entry) {
+            var list = readHistory();
+            list.unshift(entry);
+            writeHistory(list);
+          }
+
+          function updateHistoryEntry(id, status, errorText) {
+            var list = readHistory();
+            for (var i = 0; i < list.length; i++) {
+              if (list[i] && list[i].id === id) {
+                list[i].status = status;
+                list[i].error = errorText || '';
+                break;
+              }
+            }
+            writeHistory(list);
+          }
+
+          function removeFromOutbox(id) {
+            var outbox = readOutbox().filter(function (item) {
+              return item && item.id !== id;
+            });
+            writeOutbox(outbox);
+          }
+
+          function updateOutboxItem(id, updater) {
+            var outbox = readOutbox();
+            for (var i = 0; i < outbox.length; i++) {
+              if (outbox[i] && outbox[i].id === id) {
+                updater(outbox[i]);
+                break;
+              }
+            }
+            writeOutbox(outbox);
+          }
+
+          function scheduleOutboxRetry(id, delayMsVal) {
+            if (retryTimers.has(id)) {
+              clearTimeout(retryTimers.get(id));
+            }
+            var timer = setTimeout(function () {
+              retryTimers.delete(id);
+              sendOutboxItem(id);
+            }, delayMsVal);
+            retryTimers.set(id, timer);
+          }
+
+          function sendOutboxItem(id) {
+            if (!room || inFlightIds.has(id)) return;
+            var outbox = readOutbox();
+            var item = null;
+            for (var i = 0; i < outbox.length; i++) {
+              if (outbox[i] && outbox[i].id === id) {
+                item = outbox[i];
+                break;
+              }
+            }
+            if (!item) return;
+
+            if (retryTimers.has(id)) {
+              clearTimeout(retryTimers.get(id));
+              retryTimers.delete(id);
+            }
+
+            inFlightIds.add(id);
+
+            postRelayPayload(room, {
+              type: 'text',
+              id: item.id,
+              text: item.text,
+              sentAt: item.sentAt
+            }, CONFIG.SEND_TIMEOUT_MS).then(function () {
+              inFlightIds.delete(id);
+              removeFromOutbox(id);
+              updateHistoryEntry(id, 'Sent', '');
+              addDiagLog('sent');
+              showFeedback(sendFeedbackEl, 'Sent to your PC.', 'success');
+              renderOutboxBanner();
+              renderHistoryList();
+            }).catch(function (err) {
+              inFlightIds.delete(id);
+              var isTimeout = Boolean(err && err.name === 'AbortError');
+              var friendlyMsg = formatSendErrorMessage(err);
+              var realErr = formatRealError(err);
+
+              if (isTimeout) {
+                addDiagLog('send timeout (' + realErr + ')');
+              } else {
+                addDiagLog('send error (' + realErr + ')');
+              }
+
+              var nextAttempts = (item.attempts || 0) + 1;
+              if (nextAttempts <= CONFIG.RETRY_DELAYS_MS.length) {
+                var backoff = CONFIG.RETRY_DELAYS_MS[nextAttempts - 1];
+                updateOutboxItem(id, function (rec) {
+                  rec.attempts = nextAttempts;
+                  rec.status = 'Pending';
+                  rec.lastError = friendlyMsg;
+                });
+                updateHistoryEntry(id, 'Pending', friendlyMsg);
+                showFeedback(sendFeedbackEl, friendlyMsg, 'error');
+                renderOutboxBanner();
+                renderHistoryList();
+                scheduleOutboxRetry(id, backoff);
+              } else {
+                updateOutboxItem(id, function (rec) {
+                  rec.attempts = nextAttempts;
+                  rec.status = 'Failed';
+                  rec.lastError = friendlyMsg;
+                });
+                updateHistoryEntry(id, 'Failed', friendlyMsg);
+                showFeedback(sendFeedbackEl, 'Send failed: ' + friendlyMsg, 'error');
+                renderOutboxBanner();
+                renderHistoryList();
+              }
+            });
+          }
+
+          function retryAllPendingOutbox(resetFailed) {
+            if (!room) return;
+            var outbox = readOutbox();
+            var changed = false;
+            var idsToSend = [];
+            for (var i = 0; i < outbox.length; i++) {
+              var item = outbox[i];
+              if (!item || item.room !== room) continue;
+              if (resetFailed && item.status === 'Failed') {
+                item.status = 'Pending';
+                item.attempts = 0;
+                changed = true;
+              }
+              if (item.status !== 'Failed' || resetFailed) {
+                idsToSend.push(item.id);
+              }
+            }
+            if (changed) {
+              writeOutbox(outbox);
+              for (var k = 0; k < idsToSend.length; k++) {
+                updateHistoryEntry(idsToSend[k], 'Pending', '');
+              }
+              renderOutboxBanner();
+              renderHistoryList();
+            }
+            for (var j = 0; j < idsToSend.length; j++) {
+              sendOutboxItem(idsToSend[j]);
+            }
+          }
+
+          function sendPresenceHeartbeat() {
+            if (!room) return;
+            if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') {
+              return;
+            }
+            postRelayPayload(room, {
+              type: 'presence',
+              sentAt: Date.now(),
+              id: generateMessageId()
+            }, CONFIG.SEND_TIMEOUT_MS).then(function () {
+              addDiagLog('presence sent');
+            }).catch(function (err) {
+              var realErr = formatRealError(err);
+              if (err && err.name === 'AbortError') {
+                addDiagLog('presence timeout (' + realErr + ')');
+              } else {
+                addDiagLog('presence error (' + realErr + ')');
+              }
+            });
+          }
+
+          function stopPresenceTimer() {
+            if (presenceTimer) {
+              clearInterval(presenceTimer);
+              presenceTimer = null;
+            }
+          }
+
+          function startPresenceTimer() {
+            stopPresenceTimer();
+            if (!room) return;
+            if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') {
+              return;
+            }
+            presenceTimer = setInterval(sendPresenceHeartbeat, CONFIG.PRESENCE_INTERVAL_MS);
+          }
+
+          renderDiagLog();
+          renderHistoryList();
+
+          clearHistoryBtn.addEventListener('click', function () {
+            expandedHistoryIds = new Set();
+            writeHistory([]);
+            renderHistoryList();
+          });
 
           if (!room) {
             invalidRoomEl.hidden = false;
-            setDiagnostics('Missing room parameter');
+            historyCardEl.hidden = false;
+            addDiagLog('missing room parameter');
             return;
           }
 
           composerCardEl.hidden = false;
+          renderOutboxBanner();
 
           var speech = null;
 
@@ -2263,14 +2994,17 @@
               return;
             }
 
+            var msgId = generateMessageId();
+            var sentAt = Date.now();
             var previewPayload = JSON.stringify({
               type: 'text',
+              id: msgId,
               text: trimmed,
-              sentAt: Date.now()
+              sentAt: sentAt
             });
             if (utf8ByteLength(previewPayload) > CONFIG.MAX_BODY_BYTES) {
               showFeedback(sendFeedbackEl, 'Text is too long. Please shorten it.', 'error');
-              setDiagnostics('Blocked (over 3800 bytes)');
+              addDiagLog('send blocked (over 3800 bytes)');
               return;
             }
 
@@ -2278,28 +3012,51 @@
               speech.stop();
             }
 
-            sendBtn.disabled = true;
-            sendBtn.textContent = 'Sending...';
-
-            sendTextWithRetry(room, trimmed).then(function (result) {
-              sendBtn.disabled = false;
-              sendBtn.textContent = 'Send to PC';
-              textareaEl.value = '';
-              if (result && result.fallback) {
-                showFeedback(sendFeedbackEl, 'Sent. Check the PC chat to confirm.', 'success');
-                setDiagnostics('Sent via no-cors fallback');
-              } else {
-                showFeedback(sendFeedbackEl, 'Sent to your PC.', 'success');
-                setDiagnostics('Sent to PC (CORS OK)');
-              }
-            }).catch(function (err) {
-              sendBtn.disabled = false;
-              sendBtn.textContent = 'Send to PC';
-              var realErr = formatRealError(err);
-              showFeedback(sendFeedbackEl, 'Send failed: ' + realErr, 'error');
-              setDiagnostics('Failed (' + realErr + ')');
+            var outbox = readOutbox();
+            outbox.push({
+              id: msgId,
+              room: room,
+              text: trimmed,
+              sentAt: sentAt,
+              attempts: 0,
+              status: 'Pending',
+              lastError: ''
             });
+            writeOutbox(outbox);
+
+            addHistoryEntry({
+              id: msgId,
+              text: trimmed,
+              sentAt: sentAt,
+              status: 'Pending',
+              error: ''
+            });
+
+            textareaEl.value = '';
+            renderOutboxBanner();
+            renderHistoryList();
+            sendOutboxItem(msgId);
           });
+
+          window.addEventListener('online', function () {
+            addDiagLog('network online');
+            retryAllPendingOutbox(true);
+            if (document.visibilityState === 'visible') {
+              sendPresenceHeartbeat();
+            }
+          });
+
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') {
+              startPresenceTimer();
+              sendPresenceHeartbeat();
+              retryAllPendingOutbox(true);
+            } else {
+              stopPresenceTimer();
+            }
+          });
+
+          window.addEventListener('pagehide', stopPresenceTimer);
 
           // 2) Initialize speech
           try {
@@ -2344,6 +3101,13 @@
               showFeedback(speechFeedbackEl, 'Voice input is not supported in this browser. Type instead.', 'error');
             }
           } catch (e) {}
+
+          // 3) Start presence & resume any unsent outbox items
+          if (typeof document === 'undefined' || !document.visibilityState || document.visibilityState === 'visible') {
+            sendPresenceHeartbeat();
+            startPresenceTimer();
+          }
+          retryAllPendingOutbox(false);
         }
 
         /* ===================================================================
@@ -2355,9 +3119,16 @@
             parseModeFromSearch: parseModeFromSearch,
             utf8ByteLength: utf8ByteLength,
             generateRoomId: generateRoomId,
+            generateMessageId: generateMessageId,
             readAccounts: readAccounts,
             readSession: readSession,
             clearSession: clearSession,
+            readOutbox: readOutbox,
+            writeOutbox: writeOutbox,
+            readHistory: readHistory,
+            writeHistory: writeHistory,
+            readReceived: readReceived,
+            writeReceived: writeReceived,
             validateEmail: validateEmail,
             validateUsername: validateUsername,
             createAccount: createAccount,
@@ -2365,10 +3136,11 @@
             restoreSavedAccount: restoreSavedAccount,
             buildTopic: buildTopic,
             formatRealError: formatRealError,
+            formatSendErrorMessage: formatSendErrorMessage,
             isRelayMessageEvent: isRelayMessageEvent,
             parseOuterRelayRecord: parseOuterRelayRecord,
             parseNdjsonResponse: parseNdjsonResponse,
-            sendTextWithRetry: sendTextWithRetry,
+            postRelayPayload: postRelayPayload,
             pollCachedMessages: pollCachedMessages,
             QR: QR
           });

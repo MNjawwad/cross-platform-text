@@ -122,107 +122,96 @@ test('accounts use tb_accounts and tb_session, reuse room on sign-in, and valida
   assert.equal(api.restoreSavedAccount().account.username, 'Alex_1');
 });
 
-test('parseNdjsonResponse parses NDJSON lines, counts checked messages, and dedupes by id', () => {
+test('parseNdjsonResponse parses text and presence lines, counts checked messages, and dedupes by id', () => {
   const { api } = loadTextBridge();
   const seen = new Set<string>();
   const ndjson = [
     JSON.stringify({ id: '1', event: 'open', topic: 'textbridge-abc' }),
-    JSON.stringify({ id: '2', event: 'message', message: JSON.stringify({ type: 'text', text: 'hello', sentAt: 100 }) }),
-    JSON.stringify({ id: '2', event: 'message', message: JSON.stringify({ type: 'text', text: 'hello', sentAt: 100 }) }),
+    JSON.stringify({ id: '2', event: 'message', message: JSON.stringify({ type: 'text', id: 'msg-a', text: 'hello', sentAt: 1000 }) }),
+    JSON.stringify({ id: '2b', event: 'message', message: JSON.stringify({ type: 'text', id: 'msg-a', text: 'hello', sentAt: 1000 }) }),
     JSON.stringify({ id: '3', event: 'message', message: JSON.stringify({ type: 'other', text: 'skip' }) }),
-    JSON.stringify({ id: '4', event: 'message', message: JSON.stringify({ type: 'text', text: 'world', sentAt: 200 }) }),
+    JSON.stringify({ id: '4', event: 'message', message: JSON.stringify({ type: 'text', id: 'msg-b', text: 'world', sentAt: 2000 }) }),
+    JSON.stringify({ id: '5', event: 'message', message: JSON.stringify({ type: 'presence', id: 'pres-1', sentAt: 5000 }) }),
     '{broken-json',
   ].join('\n');
 
   const result = api.parseNdjsonResponse(ndjson, seen);
-  assert.equal(result.checkedCount, 4);
+  assert.equal(result.checkedCount, 5);
   assert.equal(result.items.length, 2);
+  assert.equal(result.items[0].id, 'msg-a');
   assert.equal(result.items[0].text, 'hello');
+  assert.equal(result.items[1].id, 'msg-b');
   assert.equal(result.items[1].text, 'world');
-  assert.equal(seen.has('2'), true);
-  assert.equal(seen.has('4'), true);
+  assert.equal(result.latestPresenceAt, 5000);
+  assert.equal(result.latestActivityAt, 5000);
+  assert.equal(seen.has('msg-a'), true);
+  assert.equal(seen.has('pres-1'), true);
 });
 
-test('sendTextWithRetry checks 3800-byte cap, retries CORS with 1s/2s delays, and uses no-cors fallback', async () => {
-  const seenCalls: Array<{ mode: string; hasHeaders: boolean }> = [];
-  const delays: number[] = [];
-  let attempt = 0;
-
-  const mockFetchCorsRecover = async (_url: string, opts: any) => {
-    seenCalls.push({ mode: opts.mode, hasHeaders: Boolean(opts.headers && opts.headers['Content-Type'] === 'text/plain') });
-    attempt++;
-    if (attempt < 3) {
-      throw new TypeError('Failed to fetch');
-    }
-    return { ok: true, status: 200 };
-  };
-
-  const fastSetTimeout = ((fn: () => void, ms: number) => {
-    if (ms === 1000 || ms === 2000) delays.push(ms);
-    fn();
-    return 1;
-  }) as any;
-
+test('postRelayPayload enforces 3800-byte cap and uses CORS POST without no-cors fallback', async () => {
+  const calls: Array<{ mode: string; contentType: string; body: string }> = [];
   const { api } = loadTextBridge({
-    fetch: mockFetchCorsRecover,
-    setTimeout: fastSetTimeout,
-    clearTimeout: () => {},
+    fetch: async (_url: string, opts: any) => {
+      calls.push({
+        mode: opts.mode,
+        contentType: opts.headers && opts.headers['Content-Type'],
+        body: opts.body,
+      });
+      return { ok: true, status: 200 };
+    },
   });
 
   await assert.rejects(
-    () => api.sendTextWithRetry('abcd1234efgh5678', 'x'.repeat(3800)),
+    () => api.postRelayPayload('abcd1234efgh5678', { type: 'text', id: 'id1', text: 'x'.repeat(3800), sentAt: 1000 }),
     /Text is too long\. Please shorten it\./
   );
 
-  const corsRes = await api.sendTextWithRetry('abcd1234efgh5678', 'hello bridge');
-  assert.equal(corsRes.fallback, false);
-  assert.equal(corsRes.mode, 'cors');
-  assert.equal(seenCalls.length, 3);
-  assert.equal(seenCalls.every((c) => c.mode === 'cors' && c.hasHeaders), true);
-  assert.deepEqual(delays, [1000, 2000]);
+  const res = await api.postRelayPayload('abcd1234efgh5678', { type: 'text', id: 'id2', text: 'hello', sentAt: 1234 });
+  assert.equal(res.ok, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].mode, 'cors');
+  assert.equal(calls[0].contentType, 'text/plain');
+  assert.equal(JSON.parse(calls[0].body).id, 'id2');
 
-  // Now test fallback to no-cors when all 3 CORS attempts throw
-  const fallbackCalls: Array<{ mode: string; headers: any }> = [];
-  const { api: apiFallback } = loadTextBridge({
-    fetch: async (_url: string, opts: any) => {
-      fallbackCalls.push({ mode: opts.mode, headers: opts.headers });
-      if (opts.mode === 'cors') {
-        throw new TypeError('Failed to fetch');
-      }
-      return { type: 'opaque', status: 0, ok: false };
-    },
-    setTimeout: fastSetTimeout,
-    clearTimeout: () => {},
-  });
-
-  const fbRes = await apiFallback.sendTextWithRetry('abcd1234efgh5678', 'fallback test');
-  assert.equal(fbRes.fallback, true);
-  assert.equal(fbRes.mode, 'no-cors');
-  assert.equal(fallbackCalls.length, 4);
-  assert.equal(fallbackCalls[3].mode, 'no-cors');
-  assert.equal(fallbackCalls[3].headers, undefined);
-
-  // Now test both CORS and no-cors throwing preserves real error name and message
-  const { api: apiTotalFail } = loadTextBridge({
+  const { api: apiFail } = loadTextBridge({
     fetch: async () => {
-      throw new TypeError('NetworkError when attempting to fetch resource.');
+      throw new TypeError('Failed to fetch');
     },
-    setTimeout: fastSetTimeout,
-    clearTimeout: () => {},
   });
-
   await assert.rejects(
-    () => apiTotalFail.sendTextWithRetry('abcd1234efgh5678', 'fail test'),
-    (err: any) => err && err.name === 'TypeError' && err.message.includes('NetworkError')
+    () => apiFail.postRelayPayload('abcd1234efgh5678', { type: 'text', id: 'id3', text: 'hi', sentAt: 1234 }),
+    (err: any) => err && err.name === 'TypeError' && err.message === 'Failed to fetch'
   );
 });
 
-test('formatRealError outputs real error name and message', () => {
+test('formatSendErrorMessage and CONFIG timeouts/backoffs match specification', () => {
   const { api } = loadTextBridge();
-  assert.equal(api.formatRealError(new TypeError('Failed to fetch')), 'TypeError - Failed to fetch');
-  const abortErr = new Error('The operation was aborted.');
+  assert.equal(api.CONFIG.SEND_TIMEOUT_MS, 20000);
+  assert.deepEqual(JSON.parse(JSON.stringify(api.CONFIG.RETRY_DELAYS_MS)), [2000, 4000, 8000, 16000, 32000]);
+  assert.equal(api.CONFIG.PRESENCE_INTERVAL_MS, 30000);
+  assert.equal(api.CONFIG.PHONE_ONLINE_WINDOW_MS, 90000);
+
+  const abortErr = new Error('signal is aborted without reason');
   abortErr.name = 'AbortError';
-  assert.equal(api.formatRealError(abortErr), 'AbortError - The operation was aborted.');
+  assert.equal(
+    api.formatSendErrorMessage(abortErr),
+    'Timed out waiting for the network. Your text is saved and will retry.'
+  );
+  assert.equal(api.formatSendErrorMessage(new TypeError('Failed to fetch')), 'TypeError - Failed to fetch');
+});
+
+test('outbox, history (last 100), and received (last 200) localStorage helpers cap and persist', () => {
+  const { api } = loadTextBridge();
+  const manyHistory = Array.from({ length: 120 }, (_, i) => ({ id: 'h' + i, text: 't' + i, sentAt: i, status: 'Sent', error: '' }));
+  api.writeHistory(manyHistory);
+  assert.equal(api.readHistory().length, 100);
+
+  const manyReceived = Array.from({ length: 220 }, (_, i) => ({ id: 'r' + i, room: 'room1', text: 'm' + i, sentAt: i }));
+  api.writeReceived('room1', manyReceived);
+  assert.equal(api.readReceived('room1').length, 200);
+
+  api.writeOutbox([{ id: 'o1', room: 'room1', text: 'queued', sentAt: 1, attempts: 0, status: 'Pending' }]);
+  assert.equal(api.readOutbox().length, 1);
 });
 
 test('QR encoder generates valid V1-V10 matrices', () => {
