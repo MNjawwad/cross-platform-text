@@ -122,7 +122,7 @@ test('accounts use tb_accounts and tb_session, reuse room on sign-in, and valida
   assert.equal(api.restoreSavedAccount().account.username, 'Alex_1');
 });
 
-test('parseNdjsonResponse parses NDJSON lines, filters non-message/non-text, and dedupes by id', () => {
+test('parseNdjsonResponse parses NDJSON lines, counts checked messages, and dedupes by id', () => {
   const { api } = loadTextBridge();
   const seen = new Set<string>();
   const ndjson = [
@@ -134,49 +134,95 @@ test('parseNdjsonResponse parses NDJSON lines, filters non-message/non-text, and
     '{broken-json',
   ].join('\n');
 
-  const items = api.parseNdjsonResponse(ndjson, seen);
-  assert.equal(items.length, 2);
-  assert.equal(items[0].text, 'hello');
-  assert.equal(items[1].text, 'world');
+  const result = api.parseNdjsonResponse(ndjson, seen);
+  assert.equal(result.checkedCount, 4);
+  assert.equal(result.items.length, 2);
+  assert.equal(result.items[0].text, 'hello');
+  assert.equal(result.items[1].text, 'world');
   assert.equal(seen.has('2'), true);
   assert.equal(seen.has('4'), true);
 });
 
-test('sendTextWithRetry checks 3800-byte cap and retries network errors before succeeding', async () => {
-  let calls = 0;
-  const mockFetch = async () => {
-    calls++;
-    if (calls < 2) {
+test('sendTextWithRetry checks 3800-byte cap, retries CORS with 1s/2s delays, and uses no-cors fallback', async () => {
+  const seenCalls: Array<{ mode: string; hasHeaders: boolean }> = [];
+  const delays: number[] = [];
+  let attempt = 0;
+
+  const mockFetchCorsRecover = async (_url: string, opts: any) => {
+    seenCalls.push({ mode: opts.mode, hasHeaders: Boolean(opts.headers && opts.headers['Content-Type'] === 'text/plain') });
+    attempt++;
+    if (attempt < 3) {
       throw new TypeError('Failed to fetch');
     }
-    return {
-      ok: true,
-      status: 200,
-      async json() {
-        return { id: 'ok1' };
-      },
-    };
+    return { ok: true, status: 200 };
   };
 
-  const { api } = loadTextBridge({ fetch: mockFetch });
+  const fastSetTimeout = ((fn: () => void, ms: number) => {
+    if (ms === 1000 || ms === 2000) delays.push(ms);
+    fn();
+    return 1;
+  }) as any;
+
+  const { api } = loadTextBridge({
+    fetch: mockFetchCorsRecover,
+    setTimeout: fastSetTimeout,
+    clearTimeout: () => {},
+  });
 
   await assert.rejects(
     () => api.sendTextWithRetry('abcd1234efgh5678', 'x'.repeat(3800)),
     /Text is too long\. Please shorten it\./
   );
 
-  const res = await api.sendTextWithRetry('abcd1234efgh5678', 'hello bridge');
-  assert.equal(res.id, 'ok1');
-  assert.equal(calls, 2);
+  const corsRes = await api.sendTextWithRetry('abcd1234efgh5678', 'hello bridge');
+  assert.equal(corsRes.fallback, false);
+  assert.equal(corsRes.mode, 'cors');
+  assert.equal(seenCalls.length, 3);
+  assert.equal(seenCalls.every((c) => c.mode === 'cors' && c.hasHeaders), true);
+  assert.deepEqual(delays, [1000, 2000]);
+
+  // Now test fallback to no-cors when all 3 CORS attempts throw
+  const fallbackCalls: Array<{ mode: string; headers: any }> = [];
+  const { api: apiFallback } = loadTextBridge({
+    fetch: async (_url: string, opts: any) => {
+      fallbackCalls.push({ mode: opts.mode, headers: opts.headers });
+      if (opts.mode === 'cors') {
+        throw new TypeError('Failed to fetch');
+      }
+      return { type: 'opaque', status: 0, ok: false };
+    },
+    setTimeout: fastSetTimeout,
+    clearTimeout: () => {},
+  });
+
+  const fbRes = await apiFallback.sendTextWithRetry('abcd1234efgh5678', 'fallback test');
+  assert.equal(fbRes.fallback, true);
+  assert.equal(fbRes.mode, 'no-cors');
+  assert.equal(fallbackCalls.length, 4);
+  assert.equal(fallbackCalls[3].mode, 'no-cors');
+  assert.equal(fallbackCalls[3].headers, undefined);
+
+  // Now test both CORS and no-cors throwing preserves real error name and message
+  const { api: apiTotalFail } = loadTextBridge({
+    fetch: async () => {
+      throw new TypeError('NetworkError when attempting to fetch resource.');
+    },
+    setTimeout: fastSetTimeout,
+    clearTimeout: () => {},
+  });
+
+  await assert.rejects(
+    () => apiTotalFail.sendTextWithRetry('abcd1234efgh5678', 'fail test'),
+    (err: any) => err && err.name === 'TypeError' && err.message.includes('NetworkError')
+  );
 });
 
-test('formatRelayError never returns raw generic Failed to fetch', () => {
+test('formatRealError outputs real error name and message', () => {
   const { api } = loadTextBridge();
-  const msgPhone = api.formatRelayError(new Error('Failed to fetch'), 'sending to PC');
-  assert.ok(msgPhone.includes("Phone can't reach ntfy.sh"));
-  const msgRefresh = api.formatRelayError(new Error('Failed to fetch'), 'refreshing messages');
-  assert.notEqual(msgRefresh, 'Failed to fetch');
-  assert.ok(msgRefresh.includes('ntfy.sh'));
+  assert.equal(api.formatRealError(new TypeError('Failed to fetch')), 'TypeError - Failed to fetch');
+  const abortErr = new Error('The operation was aborted.');
+  abortErr.name = 'AbortError';
+  assert.equal(api.formatRealError(abortErr), 'AbortError - The operation was aborted.');
 });
 
 test('QR encoder generates valid V1-V10 matrices', () => {
