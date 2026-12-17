@@ -862,7 +862,7 @@
               <div class="pc-dash-pills">
                 <div id="pc-relay-pill" class="status-pill state-warn" role="status" aria-live="polite">
                   <span class="status-dot" aria-hidden="true"></span>
-                  <span id="pc-relay-text">Relay: Reconnecting...</span>
+                  <span id="pc-relay-text">Connection: Reconnecting...</span>
                 </div>
                 <div id="pc-phone-pill" class="status-pill state-warn" role="status" aria-live="polite">
                   <span class="status-dot" aria-hidden="true"></span>
@@ -978,19 +978,18 @@
         /* ===================================================================
            SECTION 1: CONFIG
            =================================================================== */
+        const DB_URL = "PASTE_YOUR_DATABASE_URL_HERE"; // e.g. https://x-default-rtdb.firebaseio.com (no trailing slash)
+
         var CONFIG = {
           ACCOUNTS_KEY: 'tb_accounts',
           SESSION_KEY: 'tb_session',
           OUTBOX_KEY: 'tb_outbox',
           HISTORY_KEY: 'tb_history',
           RECEIVED_KEY: 'tb_received',
-          NTFY_ORIGIN: 'https://ntfy.sh',
-          TOPIC_PREFIX: 'textbridge-',
           ROOM_LENGTH: 16,
           ROOM_ALPHABET: 'abcdefghijklmnopqrstuvwxyz0123456789',
           EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
           USERNAME_REGEX: /^[A-Za-z0-9_]{3,20}$/,
-          MAX_BODY_BYTES: 3800,
           SEND_TIMEOUT_MS: 20000,
           POLL_TIMEOUT_MS: 20000,
           RETRY_DELAYS_MS: [2000, 4000, 8000, 16000, 32000],
@@ -1308,10 +1307,40 @@
         }
 
         /* ===================================================================
-           SECTION 4: RELAY (ntfy.sh)
+           SECTION 4: FIREBASE REALTIME DATABASE (REST API)
            =================================================================== */
-        function buildTopic(room) {
-          return CONFIG.TOPIC_PREFIX + room;
+        function normalizeDbUrl(rawUrl) {
+          return String(rawUrl || '').trim().replace(/\/+$/, '');
+        }
+
+        function getConfiguredDbUrl(overrideUrl) {
+          var base = normalizeDbUrl(overrideUrl !== undefined ? overrideUrl : DB_URL);
+          if (!base || base === 'PASTE_YOUR_DATABASE_URL_HERE' || !/^https?:\/\/[^/\s]+/i.test(base)) {
+            return null;
+          }
+          return base;
+        }
+
+        function createUnconfiguredDbError() {
+          return new Error('Database URL is not set. Replace PASTE_YOUR_DATABASE_URL_HERE in index.html.');
+        }
+
+        function buildMessagesUrl(room, overrideUrl) {
+          var base = getConfiguredDbUrl(overrideUrl);
+          if (!base) return null;
+          return base + '/rooms/' + encodeURIComponent(room) + '/messages.json';
+        }
+
+        function buildMessagesPollUrl(room, overrideUrl) {
+          var msgUrl = buildMessagesUrl(room, overrideUrl);
+          if (!msgUrl) return null;
+          return msgUrl + '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=' + CONFIG.RECEIVED_LIMIT;
+        }
+
+        function buildPresenceUrl(room, overrideUrl) {
+          var base = getConfiguredDbUrl(overrideUrl);
+          if (!base) return null;
+          return base + '/rooms/' + encodeURIComponent(room) + '/presence.json';
         }
 
         function formatRealError(err) {
@@ -1320,105 +1349,102 @@
           return name + ' - ' + msg;
         }
 
-        function formatSendErrorMessage(err) {
-          if (err && err.name === 'AbortError') {
-            return 'Timed out waiting for the network. Your text is saved and will retry.';
-          }
-          return formatRealError(err);
+        function formatSendFailureText(err) {
+          return 'Send failed: ' + formatRealError(err) + '. Your text is saved and will retry.';
         }
 
-        function isRelayMessageEvent(rawLine) {
-          try {
-            var outer = JSON.parse(rawLine);
-            return Boolean(outer && outer.event === 'message');
-          } catch (e) {
-            return false;
-          }
-        }
-
-        function parseOuterRelayRecord(rawLine, seenIds) {
-          try {
-            var outer = JSON.parse(rawLine);
-            if (!outer || outer.event !== 'message') return null;
-            if (typeof outer.message !== 'string') return null;
-            var inner = JSON.parse(outer.message);
-            if (!inner || (inner.type !== 'text' && inner.type !== 'presence')) return null;
-
-            var msgId = (typeof inner.id === 'string' && inner.id)
-              ? inner.id
-              : (typeof outer.id === 'string' && outer.id ? outer.id : '');
-
-            if (seenIds) {
-              if (msgId && seenIds.has(msgId)) return null;
-              if (typeof outer.id === 'string' && seenIds.has(outer.id)) return null;
-              if (msgId) seenIds.add(msgId);
-              if (typeof outer.id === 'string') seenIds.add(outer.id);
-            }
-
-            var sentAt = (typeof inner.sentAt === 'number' && isFinite(inner.sentAt))
-              ? inner.sentAt
-              : (typeof outer.time === 'number' && isFinite(outer.time) ? outer.time * 1000 : Date.now());
-
-            if (inner.type === 'presence') {
-              return {
-                kind: 'presence',
-                id: msgId || (String(Date.now()) + '_' + Math.random()),
-                sentAt: sentAt
-              };
-            }
-
-            if (typeof inner.text !== 'string') return null;
-            return {
-              kind: 'text',
-              id: msgId || (String(Date.now()) + '_' + Math.random()),
-              text: inner.text,
-              sentAt: sentAt
-            };
-          } catch (e) {
-            return null;
-          }
-        }
-
-        function parseNdjsonResponse(rawText, seenIds) {
-          var lines = String(rawText || '').split(/\r?\n/);
-          var items = [];
-          var checkedCount = 0;
-          var latestPresenceAt = null;
-          var latestActivityAt = null;
-
-          for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim();
-            if (!line) continue;
-            if (isRelayMessageEvent(line)) {
-              checkedCount++;
-            }
-            var parsed = parseOuterRelayRecord(line, seenIds);
-            if (parsed) {
-              if (latestActivityAt === null || parsed.sentAt > latestActivityAt) {
-                latestActivityAt = parsed.sentAt;
-              }
-              if (parsed.kind === 'presence') {
-                if (latestPresenceAt === null || parsed.sentAt > latestPresenceAt) {
-                  latestPresenceAt = parsed.sentAt;
-                }
-              } else if (parsed.kind === 'text') {
-                items.push(parsed);
-              }
-            }
-          }
-
+        function extractMessageRecord(pushId, rawMsg) {
+          if (!rawMsg || typeof rawMsg !== 'object' || Array.isArray(rawMsg)) return null;
+          if (rawMsg.type && rawMsg.type !== 'text') return null;
+          if (typeof rawMsg.text !== 'string') return null;
+          var key = String(pushId || rawMsg.id || '');
+          if (!key) return null;
+          var sentAt = (typeof rawMsg.sentAt === 'number' && isFinite(rawMsg.sentAt))
+            ? rawMsg.sentAt
+            : Date.now();
           return {
-            checkedCount: checkedCount,
-            items: items,
-            latestPresenceAt: latestPresenceAt,
-            latestActivityAt: latestActivityAt
+            id: key,
+            clientId: typeof rawMsg.id === 'string' ? rawMsg.id : '',
+            text: rawMsg.text,
+            sentAt: sentAt
           };
         }
 
-        function delayMs(ms) {
-          return new Promise(function (resolve) {
-            setTimeout(resolve, ms);
+        function parseFirebaseMessagesPayload(eventType, rawData, seenKeys) {
+          var parsed;
+          try {
+            parsed = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
+          } catch (e) {
+            return [];
+          }
+          if (!parsed || typeof parsed !== 'object') return [];
+
+          var path = typeof parsed.path === 'string' ? parsed.path : '/';
+          var data = parsed.data;
+          if (data === null || data === undefined || typeof data !== 'object' || Array.isArray(data)) {
+            return [];
+          }
+
+          var results = [];
+          if (path === '/') {
+            var keys = Object.keys(data);
+            for (var i = 0; i < keys.length; i++) {
+              var pushId = keys[i];
+              var rec = extractMessageRecord(pushId, data[pushId]);
+              if (!rec) continue;
+              if (seenKeys) {
+                if (seenKeys.has(rec.id)) continue;
+                seenKeys.add(rec.id);
+              }
+              results.push(rec);
+            }
+          } else {
+            var cleanPath = path.replace(/^\/+|\/+$/g, '');
+            if (!cleanPath || cleanPath.indexOf('/') !== -1) return [];
+            var single = extractMessageRecord(cleanPath, data);
+            if (single) {
+              if (!seenKeys || !seenKeys.has(single.id)) {
+                if (seenKeys) seenKeys.add(single.id);
+                results.push(single);
+              }
+            }
+          }
+
+          results.sort(function (a, b) {
+            return a.sentAt - b.sentAt;
           });
+          return results;
+        }
+
+        function parseFirebaseMessagesMap(rawJson, seenKeys) {
+          return parseFirebaseMessagesPayload('put', { path: '/', data: rawJson }, seenKeys);
+        }
+
+        function parseFirebasePresenceValue(data) {
+          if (data === null || data === undefined) return null;
+          if (typeof data === 'number' && isFinite(data)) return data;
+          if (typeof data === 'object' && typeof data.sentAt === 'number' && isFinite(data.sentAt)) {
+            return data.sentAt;
+          }
+          return null;
+        }
+
+        function parseFirebasePresenceEvent(rawData) {
+          var parsed;
+          try {
+            parsed = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
+          } catch (e) {
+            return null;
+          }
+          if (!parsed || typeof parsed !== 'object') return null;
+          var path = typeof parsed.path === 'string' ? parsed.path : '/';
+          if (path === '/sentAt') {
+            return (typeof parsed.data === 'number' && isFinite(parsed.data)) ? parsed.data : null;
+          }
+          if (path === '/') {
+            return parseFirebasePresenceValue(parsed.data);
+          }
+          return null;
         }
 
         function fetchWithTimeout(url, options, timeoutMs) {
@@ -1440,21 +1466,22 @@
           });
         }
 
-        function postRelayPayload(room, bodyObj, timeoutMs) {
-          var payload = JSON.stringify(bodyObj);
-          if (utf8ByteLength(payload) > CONFIG.MAX_BODY_BYTES) {
-            var lenErr = new Error('Text is too long. Please shorten it.');
-            lenErr.isLengthError = true;
-            return Promise.reject(lenErr);
+        function postFirebaseMessage(room, bodyObj, timeoutMs, overrideUrl) {
+          var url = buildMessagesUrl(room, overrideUrl);
+          if (!url) {
+            return Promise.reject(createUnconfiguredDbError());
           }
-
-          var url = CONFIG.NTFY_ORIGIN + '/' + encodeURIComponent(buildTopic(room));
+          var payload = JSON.stringify({
+            type: 'text',
+            text: bodyObj.text,
+            id: bodyObj.id,
+            sentAt: bodyObj.sentAt
+          });
           return fetchWithTimeout(url, {
             method: 'POST',
             body: payload,
-            mode: 'cors',
             headers: {
-              'Content-Type': 'text/plain'
+              'Content-Type': 'application/json'
             }
           }, timeoutMs || CONFIG.SEND_TIMEOUT_MS).then(function (res) {
             if (!res.ok) {
@@ -1463,13 +1490,37 @@
               httpErr.status = res.status;
               throw httpErr;
             }
-            return { ok: true, id: bodyObj.id, sentAt: bodyObj.sentAt };
+            return res.json().catch(function () { return {}; }).then(function (json) {
+              return { ok: true, pushId: json && json.name ? json.name : bodyObj.id, id: bodyObj.id, sentAt: bodyObj.sentAt };
+            });
           });
         }
 
-        function pollCachedMessages(room, seenIds) {
-          var url = CONFIG.NTFY_ORIGIN + '/' + encodeURIComponent(buildTopic(room)) + '/json?poll=1&since=12h';
-          return fetchWithTimeout(url, { method: 'GET', cache: 'no-store' }, CONFIG.POLL_TIMEOUT_MS)
+        function putFirebasePresence(room, sentAt, timeoutMs, overrideUrl) {
+          var url = buildPresenceUrl(room, overrideUrl);
+          if (!url) {
+            return Promise.reject(createUnconfiguredDbError());
+          }
+          var ts = typeof sentAt === 'number' && isFinite(sentAt) ? sentAt : Date.now();
+          return fetchWithTimeout(url, {
+            method: 'PUT',
+            body: JSON.stringify({ sentAt: ts }),
+            headers: {
+              'Content-Type': 'application/json'
+            }
+          }, timeoutMs || CONFIG.SEND_TIMEOUT_MS).then(function (res) {
+            if (!res.ok) {
+              var httpErr = new Error('HTTP ' + res.status + (res.statusText ? ' ' + res.statusText : ''));
+              httpErr.isHttpError = true;
+              httpErr.status = res.status;
+              throw httpErr;
+            }
+            return { ok: true, sentAt: ts };
+          });
+        }
+
+        function fetchJsonWithTimeout(url, timeoutMs) {
+          return fetchWithTimeout(url, { method: 'GET', cache: 'no-store' }, timeoutMs || CONFIG.POLL_TIMEOUT_MS)
             .then(function (res) {
               if (!res.ok) {
                 var httpErr = new Error('HTTP ' + res.status + (res.statusText ? ' ' + res.statusText : ''));
@@ -1477,11 +1528,35 @@
                 httpErr.status = res.status;
                 throw httpErr;
               }
-              return res.text();
-            })
-            .then(function (bodyText) {
-              return parseNdjsonResponse(bodyText, seenIds);
+              return res.json();
             });
+        }
+
+        function fetchPcRefresh(room, seenKeys, overrideUrl) {
+          var messagesUrl = buildMessagesPollUrl(room, overrideUrl);
+          var presenceUrl = buildPresenceUrl(room, overrideUrl);
+          if (!messagesUrl || !presenceUrl) {
+            return Promise.reject(createUnconfiguredDbError());
+          }
+
+          return Promise.all([
+            fetchJsonWithTimeout(messagesUrl, CONFIG.POLL_TIMEOUT_MS),
+            fetchJsonWithTimeout(presenceUrl, CONFIG.POLL_TIMEOUT_MS)
+          ]).then(function (results) {
+            var items = parseFirebaseMessagesMap(results[0], seenKeys);
+            var latestPresenceAt = parseFirebasePresenceValue(results[1]);
+            var latestActivityAt = latestPresenceAt;
+            for (var i = 0; i < items.length; i++) {
+              if (latestActivityAt === null || items[i].sentAt > latestActivityAt) {
+                latestActivityAt = items[i].sentAt;
+              }
+            }
+            return {
+              items: items,
+              latestPresenceAt: latestPresenceAt,
+              latestActivityAt: latestActivityAt
+            };
+          });
         }
 
         /* ===================================================================
@@ -2019,10 +2094,13 @@
           var activeAccount = null;
           var chatItems = [];
           var expandedIds = new Set();
-          var seenMessageIds = new Set();
-          var eventSource = null;
-          var reconnectTimer = null;
-          var reconnectDelay = CONFIG.RECONNECT_BASE_MS;
+          var seenMessageKeys = new Set();
+          var messagesEventSource = null;
+          var presenceEventSource = null;
+          var messagesReconnectTimer = null;
+          var presenceReconnectTimer = null;
+          var messagesReconnectDelay = CONFIG.RECONNECT_BASE_MS;
+          var presenceReconnectDelay = CONFIG.RECONNECT_BASE_MS;
           var refreshCooldownTimer = null;
           var refreshMsgTimer = null;
           var phonePillTimer = null;
@@ -2039,17 +2117,35 @@
             }
           }
 
-          function closeRelayConnection() {
-            if (reconnectTimer) {
-              clearTimeout(reconnectTimer);
-              reconnectTimer = null;
+          function closeMessagesStream() {
+            if (messagesReconnectTimer) {
+              clearTimeout(messagesReconnectTimer);
+              messagesReconnectTimer = null;
             }
-            if (eventSource) {
+            if (messagesEventSource) {
               try {
-                eventSource.close();
+                messagesEventSource.close();
               } catch (e) {}
-              eventSource = null;
+              messagesEventSource = null;
             }
+          }
+
+          function closePresenceStream() {
+            if (presenceReconnectTimer) {
+              clearTimeout(presenceReconnectTimer);
+              presenceReconnectTimer = null;
+            }
+            if (presenceEventSource) {
+              try {
+                presenceEventSource.close();
+              } catch (e) {}
+              presenceEventSource = null;
+            }
+          }
+
+          function closeAllStreams() {
+            closeMessagesStream();
+            closePresenceStream();
           }
 
           function stopPhonePillTimer() {
@@ -2059,16 +2155,16 @@
             }
           }
 
-          function updateRelayPill() {
+          function updateConnectionPill() {
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-              setPillState(relayPillEl, relayTextEl, 'Relay: Offline', 'state-err');
+              setPillState(relayPillEl, relayTextEl, 'Connection: Offline', 'state-err');
               return;
             }
-            if (eventSource && eventSource.readyState === 1) {
-              setPillState(relayPillEl, relayTextEl, 'Relay: Live', 'state-ok');
+            if (messagesEventSource && messagesEventSource.readyState === 1) {
+              setPillState(relayPillEl, relayTextEl, 'Connection: Live', 'state-ok');
               return;
             }
-            setPillState(relayPillEl, relayTextEl, 'Relay: Reconnecting...', 'state-warn');
+            setPillState(relayPillEl, relayTextEl, 'Connection: Reconnecting...', 'state-warn');
           }
 
           function formatPhonePresence(seenMs, nowMs) {
@@ -2080,11 +2176,7 @@
               return { label: 'Phone: Online', stateClass: 'state-ok' };
             }
             var mins = Math.max(1, Math.floor(ageMs / 60000));
-            if (mins < 60) {
-              return { label: 'Phone: Last seen ' + mins + ' min ago', stateClass: 'state-warn' };
-            }
-            var hrs = Math.floor(mins / 60);
-            return { label: 'Phone: Last seen ' + hrs + ' hr ago', stateClass: 'state-warn' };
+            return { label: 'Phone: Last seen ' + mins + ' min ago', stateClass: 'state-warn' };
           }
 
           function updatePhonePill() {
@@ -2187,15 +2279,23 @@
             }
           }
 
-          function addIncomingMessage(record, shouldRender) {
-            if (!activeAccount) return;
-            var storedEntry = {
-              id: record.id,
-              room: activeAccount.room,
-              text: record.text,
-              sentAt: record.sentAt
-            };
-            chatItems.unshift(storedEntry);
+          function addIncomingMessages(records, shouldRender) {
+            if (!activeAccount || !records || records.length === 0) return;
+            for (var i = 0; i < records.length; i++) {
+              var record = records[i];
+              chatItems.push({
+                id: record.id,
+                room: activeAccount.room,
+                text: record.text,
+                sentAt: record.sentAt
+              });
+              if (lastPhoneActivityMs === null || record.sentAt > lastPhoneActivityMs) {
+                lastPhoneActivityMs = record.sentAt;
+              }
+            }
+            chatItems.sort(function (a, b) {
+              return b.sentAt - a.sentAt;
+            });
             if (chatItems.length > CONFIG.RECEIVED_LIMIT) {
               chatItems = chatItems.slice(0, CONFIG.RECEIVED_LIMIT);
             }
@@ -2205,66 +2305,141 @@
             }
           }
 
-          function openLiveEventSource(room) {
-            closeRelayConnection();
+          function scheduleMessagesReconnect(room) {
+            if (!activeAccount || activeAccount.room !== room) return;
+            if (messagesReconnectTimer) clearTimeout(messagesReconnectTimer);
+            var wait = messagesReconnectDelay;
+            messagesReconnectDelay = Math.min(CONFIG.RECONNECT_MAX_MS, messagesReconnectDelay * 2);
+            messagesReconnectTimer = setTimeout(function () {
+              if (activeAccount && activeAccount.room === room) {
+                openMessagesStream(room);
+              }
+            }, wait);
+          }
+
+          function schedulePresenceReconnect(room) {
+            if (!activeAccount || activeAccount.room !== room) return;
+            if (presenceReconnectTimer) clearTimeout(presenceReconnectTimer);
+            var wait = presenceReconnectDelay;
+            presenceReconnectDelay = Math.min(CONFIG.RECONNECT_MAX_MS, presenceReconnectDelay * 2);
+            presenceReconnectTimer = setTimeout(function () {
+              if (activeAccount && activeAccount.room === room) {
+                openPresenceStream(room);
+              }
+            }, wait);
+          }
+
+          function openMessagesStream(room) {
+            closeMessagesStream();
             if (!room) return;
 
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-              updateRelayPill();
+              updateConnectionPill();
               return;
             }
 
-            setPillState(relayPillEl, relayTextEl, 'Relay: Reconnecting...', 'state-warn');
-            var sseUrl = CONFIG.NTFY_ORIGIN + '/' + encodeURIComponent(buildTopic(room)) + '/sse?since=12h';
+            var sseUrl = buildMessagesUrl(room);
+            if (!sseUrl) {
+              setPillState(relayPillEl, relayTextEl, 'Connection: Reconnecting...', 'state-warn');
+              return;
+            }
+
+            setPillState(relayPillEl, relayTextEl, 'Connection: Reconnecting...', 'state-warn');
 
             try {
-              eventSource = new EventSource(sseUrl);
+              messagesEventSource = new EventSource(sseUrl);
             } catch (e) {
-              scheduleReconnect(room);
+              scheduleMessagesReconnect(room);
               return;
             }
 
-            eventSource.onopen = function () {
-              reconnectDelay = CONFIG.RECONNECT_BASE_MS;
-              setPillState(relayPillEl, relayTextEl, 'Relay: Live', 'state-ok');
+            messagesEventSource.onopen = function () {
+              messagesReconnectDelay = CONFIG.RECONNECT_BASE_MS;
+              setPillState(relayPillEl, relayTextEl, 'Connection: Live', 'state-ok');
             };
 
-            eventSource.onmessage = function (event) {
-              var parsed = parseOuterRelayRecord(event.data, seenMessageIds);
-              if (!parsed) return;
-              if (lastPhoneActivityMs === null || parsed.sentAt > lastPhoneActivityMs) {
-                lastPhoneActivityMs = parsed.sentAt;
+            function handleMessagesEvent(eventType, ev) {
+              var records = parseFirebaseMessagesPayload(eventType, ev && ev.data, seenMessageKeys);
+              if (records.length > 0) {
+                addIncomingMessages(records, true);
               }
-              if (parsed.kind === 'presence') {
-                if (lastPhoneSeenMs === null || parsed.sentAt > lastPhoneSeenMs) {
-                  lastPhoneSeenMs = parsed.sentAt;
-                  updatePhonePill();
-                }
-              } else if (parsed.kind === 'text') {
-                addIncomingMessage(parsed, true);
-              }
-            };
+            }
 
-            eventSource.onerror = function () {
-              closeRelayConnection();
-              updateRelayPill();
+            messagesEventSource.addEventListener('put', function (ev) {
+              handleMessagesEvent('put', ev);
+            });
+            messagesEventSource.addEventListener('patch', function (ev) {
+              handleMessagesEvent('patch', ev);
+            });
+
+            function handleMessagesFailure() {
+              closeMessagesStream();
+              updateConnectionPill();
               if (typeof navigator !== 'undefined' && navigator.onLine === false) {
                 return;
               }
-              scheduleReconnect(room);
-            };
+              scheduleMessagesReconnect(room);
+            }
+
+            messagesEventSource.addEventListener('cancel', handleMessagesFailure);
+            messagesEventSource.addEventListener('auth_revoked', handleMessagesFailure);
+            messagesEventSource.onerror = handleMessagesFailure;
           }
 
-          function scheduleReconnect(room) {
-            if (!activeAccount || activeAccount.room !== room) return;
-            if (reconnectTimer) clearTimeout(reconnectTimer);
-            var wait = reconnectDelay;
-            reconnectDelay = Math.min(CONFIG.RECONNECT_MAX_MS, reconnectDelay * 2);
-            reconnectTimer = setTimeout(function () {
-              if (activeAccount && activeAccount.room === room) {
-                openLiveEventSource(room);
+          function openPresenceStream(room) {
+            closePresenceStream();
+            if (!room) return;
+
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+              return;
+            }
+
+            var sseUrl = buildPresenceUrl(room);
+            if (!sseUrl) return;
+
+            try {
+              presenceEventSource = new EventSource(sseUrl);
+            } catch (e) {
+              schedulePresenceReconnect(room);
+              return;
+            }
+
+            presenceEventSource.onopen = function () {
+              presenceReconnectDelay = CONFIG.RECONNECT_BASE_MS;
+            };
+
+            function handlePresenceEvent(ev) {
+              var sentAt = parseFirebasePresenceEvent(ev && ev.data);
+              if (sentAt !== null) {
+                if (lastPhoneSeenMs === null || sentAt > lastPhoneSeenMs) {
+                  lastPhoneSeenMs = sentAt;
+                }
+                if (lastPhoneActivityMs === null || sentAt > lastPhoneActivityMs) {
+                  lastPhoneActivityMs = sentAt;
+                }
+                updatePhonePill();
               }
-            }, wait);
+            }
+
+            presenceEventSource.addEventListener('put', handlePresenceEvent);
+            presenceEventSource.addEventListener('patch', handlePresenceEvent);
+
+            function handlePresenceFailure() {
+              closePresenceStream();
+              if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                return;
+              }
+              schedulePresenceReconnect(room);
+            }
+
+            presenceEventSource.addEventListener('cancel', handlePresenceFailure);
+            presenceEventSource.addEventListener('auth_revoked', handlePresenceFailure);
+            presenceEventSource.onerror = handlePresenceFailure;
+          }
+
+          function openLiveStreams(room) {
+            openMessagesStream(room);
+            openPresenceStream(room);
           }
 
           function buildPhoneUrl(room) {
@@ -2286,17 +2461,20 @@
 
           function openDashboard(account) {
             activeAccount = account;
-            closeRelayConnection();
+            closeAllStreams();
             stopPhonePillTimer();
             expandedIds = new Set();
-            seenMessageIds = new Set();
+            seenMessageKeys = new Set();
             lastPhoneSeenMs = null;
             lastPhoneActivityMs = null;
 
             chatItems = readReceived(account.room);
+            chatItems.sort(function (a, b) {
+              return b.sentAt - a.sentAt;
+            });
             for (var i = 0; i < chatItems.length; i++) {
               if (chatItems[i] && chatItems[i].id) {
-                seenMessageIds.add(chatItems[i].id);
+                seenMessageKeys.add(chatItems[i].id);
               }
               if (chatItems[i] && typeof chatItems[i].sentAt === 'number') {
                 if (lastPhoneActivityMs === null || chatItems[i].sentAt > lastPhoneActivityMs) {
@@ -2305,7 +2483,8 @@
               }
             }
 
-            reconnectDelay = CONFIG.RECONNECT_BASE_MS;
+            messagesReconnectDelay = CONFIG.RECONNECT_BASE_MS;
+            presenceReconnectDelay = CONFIG.RECONNECT_BASE_MS;
 
             authScreen.hidden = true;
             dashboardEl.hidden = false;
@@ -2329,13 +2508,13 @@
               showFeedback(qrFeedbackEl, 'QR code unavailable. Copy the link instead.', 'error');
             }
 
-            openLiveEventSource(account.room);
+            openLiveStreams(account.room);
             phonePillTimer = setInterval(updatePhonePill, CONFIG.PHONE_PILL_REFRESH_MS);
           }
 
           function returnToSignIn() {
             activeAccount = null;
-            closeRelayConnection();
+            closeAllStreams();
             stopPhonePillTimer();
             dashboardEl.hidden = true;
             authScreen.hidden = false;
@@ -2383,17 +2562,18 @@
               refreshBtn.disabled = false;
             }, 1000);
 
-            if (!eventSource || eventSource.readyState === 2) {
-              reconnectDelay = CONFIG.RECONNECT_BASE_MS;
-              openLiveEventSource(activeAccount.room);
+            if (!messagesEventSource || messagesEventSource.readyState === 2) {
+              messagesReconnectDelay = CONFIG.RECONNECT_BASE_MS;
+              openMessagesStream(activeAccount.room);
+            }
+            if (!presenceEventSource || presenceEventSource.readyState === 2) {
+              presenceReconnectDelay = CONFIG.RECONNECT_BASE_MS;
+              openPresenceStream(activeAccount.room);
             }
 
-            pollCachedMessages(activeAccount.room, seenMessageIds).then(function (result) {
-              for (var i = 0; i < result.items.length; i++) {
-                addIncomingMessage(result.items[i], false);
-              }
+            fetchPcRefresh(activeAccount.room, seenMessageKeys).then(function (result) {
               if (result.items.length > 0) {
-                renderChatList(true);
+                addIncomingMessages(result.items, true);
               }
               if (result.latestPresenceAt !== null && (lastPhoneSeenMs === null || result.latestPresenceAt > lastPhoneSeenMs)) {
                 lastPhoneSeenMs = result.latestPresenceAt;
@@ -2401,13 +2581,13 @@
               if (result.latestActivityAt !== null && (lastPhoneActivityMs === null || result.latestActivityAt > lastPhoneActivityMs)) {
                 lastPhoneActivityMs = result.latestActivityAt;
               }
-              updateRelayPill();
+              updateConnectionPill();
               updatePhonePill();
 
               var activityLabel = lastPhoneActivityMs !== null ? formatShortTime(lastPhoneActivityMs) : 'none';
-              showRefreshStatus('Refreshed: ' + result.items.length + ' new, last phone activity ' + activityLabel, false);
+              showRefreshStatus('Refreshed: ' + result.items.length + ' new. Last phone activity ' + activityLabel, false);
             }).catch(function (err) {
-              updateRelayPill();
+              updateConnectionPill();
               updatePhonePill();
               showRefreshStatus(formatRealError(err), true);
             });
@@ -2463,15 +2643,16 @@
 
           window.addEventListener('online', function () {
             if (activeAccount) {
-              reconnectDelay = CONFIG.RECONNECT_BASE_MS;
-              openLiveEventSource(activeAccount.room);
+              messagesReconnectDelay = CONFIG.RECONNECT_BASE_MS;
+              presenceReconnectDelay = CONFIG.RECONNECT_BASE_MS;
+              openLiveStreams(activeAccount.room);
             }
           });
 
           window.addEventListener('offline', function () {
             if (activeAccount) {
-              closeRelayConnection();
-              updateRelayPill();
+              closeAllStreams();
+              updateConnectionPill();
             }
           });
 
@@ -2617,9 +2798,23 @@
           var expandedHistoryIds = new Set();
           var diagEntries = [];
           var presenceTimer = null;
+          var lastRequestFailed = false;
 
           phoneModeEl.hidden = false;
-          setPillState(statusPillEl, statusTextEl, 'Ready', 'state-ok');
+
+          function updatePhoneStatusPill() {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+              setPillState(statusPillEl, statusTextEl, 'Offline', 'state-err');
+              return;
+            }
+            if (lastRequestFailed) {
+              setPillState(statusPillEl, statusTextEl, "Can't reach Firebase", 'state-err');
+              return;
+            }
+            setPillState(statusPillEl, statusTextEl, 'Ready', 'state-ok');
+          }
+
+          updatePhoneStatusPill();
 
           function formatHms(ts) {
             try {
@@ -2720,7 +2915,7 @@
                 p.textContent = entry.text;
                 li.appendChild(p);
 
-                if (statusVal === 'Failed' && entry.error) {
+                if (entry.error) {
                   var errLine = document.createElement('p');
                   errLine.className = 'history-error';
                   errLine.textContent = entry.error;
@@ -2834,30 +3029,31 @@
 
             inFlightIds.add(id);
 
-            postRelayPayload(room, {
-              type: 'text',
+            postFirebaseMessage(room, {
               id: item.id,
               text: item.text,
               sentAt: item.sentAt
             }, CONFIG.SEND_TIMEOUT_MS).then(function () {
               inFlightIds.delete(id);
+              lastRequestFailed = false;
+              updatePhoneStatusPill();
               removeFromOutbox(id);
               updateHistoryEntry(id, 'Sent', '');
               addDiagLog('sent');
+              if (textareaEl.value.trim() === item.text) {
+                textareaEl.value = '';
+              }
               showFeedback(sendFeedbackEl, 'Sent to your PC.', 'success');
               renderOutboxBanner();
               renderHistoryList();
             }).catch(function (err) {
               inFlightIds.delete(id);
-              var isTimeout = Boolean(err && err.name === 'AbortError');
-              var friendlyMsg = formatSendErrorMessage(err);
-              var realErr = formatRealError(err);
+              lastRequestFailed = true;
+              updatePhoneStatusPill();
 
-              if (isTimeout) {
-                addDiagLog('send timeout (' + realErr + ')');
-              } else {
-                addDiagLog('send error (' + realErr + ')');
-              }
+              var realErr = formatRealError(err);
+              var errorBanner = formatSendFailureText(err);
+              addDiagLog('send failed: ' + realErr);
 
               var nextAttempts = (item.attempts || 0) + 1;
               if (nextAttempts <= CONFIG.RETRY_DELAYS_MS.length) {
@@ -2865,10 +3061,10 @@
                 updateOutboxItem(id, function (rec) {
                   rec.attempts = nextAttempts;
                   rec.status = 'Pending';
-                  rec.lastError = friendlyMsg;
+                  rec.lastError = realErr;
                 });
-                updateHistoryEntry(id, 'Pending', friendlyMsg);
-                showFeedback(sendFeedbackEl, friendlyMsg, 'error');
+                updateHistoryEntry(id, 'Pending', realErr);
+                showFeedback(sendFeedbackEl, errorBanner, 'error');
                 renderOutboxBanner();
                 renderHistoryList();
                 scheduleOutboxRetry(id, backoff);
@@ -2876,10 +3072,10 @@
                 updateOutboxItem(id, function (rec) {
                   rec.attempts = nextAttempts;
                   rec.status = 'Failed';
-                  rec.lastError = friendlyMsg;
+                  rec.lastError = realErr;
                 });
-                updateHistoryEntry(id, 'Failed', friendlyMsg);
-                showFeedback(sendFeedbackEl, 'Send failed: ' + friendlyMsg, 'error');
+                updateHistoryEntry(id, 'Failed', realErr);
+                showFeedback(sendFeedbackEl, 'Send failed: ' + realErr, 'error');
                 renderOutboxBanner();
                 renderHistoryList();
               }
@@ -2921,19 +3117,14 @@
             if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') {
               return;
             }
-            postRelayPayload(room, {
-              type: 'presence',
-              sentAt: Date.now(),
-              id: generateMessageId()
-            }, CONFIG.SEND_TIMEOUT_MS).then(function () {
+            putFirebasePresence(room, Date.now(), CONFIG.SEND_TIMEOUT_MS).then(function () {
+              lastRequestFailed = false;
+              updatePhoneStatusPill();
               addDiagLog('presence sent');
             }).catch(function (err) {
-              var realErr = formatRealError(err);
-              if (err && err.name === 'AbortError') {
-                addDiagLog('presence timeout (' + realErr + ')');
-              } else {
-                addDiagLog('presence error (' + realErr + ')');
-              }
+              lastRequestFailed = true;
+              updatePhoneStatusPill();
+              addDiagLog('presence failed: ' + formatRealError(err));
             });
           }
 
@@ -2994,23 +3185,12 @@
               return;
             }
 
-            var msgId = generateMessageId();
-            var sentAt = Date.now();
-            var previewPayload = JSON.stringify({
-              type: 'text',
-              id: msgId,
-              text: trimmed,
-              sentAt: sentAt
-            });
-            if (utf8ByteLength(previewPayload) > CONFIG.MAX_BODY_BYTES) {
-              showFeedback(sendFeedbackEl, 'Text is too long. Please shorten it.', 'error');
-              addDiagLog('send blocked (over 3800 bytes)');
-              return;
-            }
-
             if (speech && speech.isListening()) {
               speech.stop();
             }
+
+            var msgId = generateMessageId();
+            var sentAt = Date.now();
 
             var outbox = readOutbox();
             outbox.push({
@@ -3032,18 +3212,23 @@
               error: ''
             });
 
-            textareaEl.value = '';
             renderOutboxBanner();
             renderHistoryList();
             sendOutboxItem(msgId);
           });
 
           window.addEventListener('online', function () {
+            updatePhoneStatusPill();
             addDiagLog('network online');
             retryAllPendingOutbox(true);
             if (document.visibilityState === 'visible') {
               sendPresenceHeartbeat();
             }
+          });
+
+          window.addEventListener('offline', function () {
+            updatePhoneStatusPill();
+            addDiagLog('network offline');
           });
 
           document.addEventListener('visibilitychange', function () {
@@ -3134,14 +3319,20 @@
             createAccount: createAccount,
             signInAccount: signInAccount,
             restoreSavedAccount: restoreSavedAccount,
-            buildTopic: buildTopic,
+            normalizeDbUrl: normalizeDbUrl,
+            getConfiguredDbUrl: getConfiguredDbUrl,
+            buildMessagesUrl: buildMessagesUrl,
+            buildMessagesPollUrl: buildMessagesPollUrl,
+            buildPresenceUrl: buildPresenceUrl,
             formatRealError: formatRealError,
-            formatSendErrorMessage: formatSendErrorMessage,
-            isRelayMessageEvent: isRelayMessageEvent,
-            parseOuterRelayRecord: parseOuterRelayRecord,
-            parseNdjsonResponse: parseNdjsonResponse,
-            postRelayPayload: postRelayPayload,
-            pollCachedMessages: pollCachedMessages,
+            formatSendFailureText: formatSendFailureText,
+            parseFirebaseMessagesPayload: parseFirebaseMessagesPayload,
+            parseFirebaseMessagesMap: parseFirebaseMessagesMap,
+            parseFirebasePresenceValue: parseFirebasePresenceValue,
+            parseFirebasePresenceEvent: parseFirebasePresenceEvent,
+            postFirebaseMessage: postFirebaseMessage,
+            putFirebasePresence: putFirebasePresence,
+            fetchPcRefresh: fetchPcRefresh,
             QR: QR
           });
           return;

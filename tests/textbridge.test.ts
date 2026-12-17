@@ -4,11 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-function loadTextBridge(extraGlobals: Record<string, any> = {}) {
+function loadTextBridge(extraGlobals: Record<string, any> = {}, dbUrlOverride?: string) {
   const htmlPath = path.resolve(process.cwd(), 'index.html');
   const html = fs.readFileSync(htmlPath, 'utf8');
   const match = html.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(match, 'Expected inline <script> in index.html');
+
+  let scriptCode = match[1];
+  if (dbUrlOverride !== undefined) {
+    scriptCode = scriptCode.replace('PASTE_YOUR_DATABASE_URL_HERE', dbUrlOverride);
+  }
 
   const store = new Map<string, string>();
   const mockLocalStorage = {
@@ -64,10 +69,33 @@ function loadTextBridge(extraGlobals: Record<string, any> = {}) {
   };
   sandbox.globalThis = sandbox;
 
-  vm.runInNewContext(match[1], sandbox, { filename: 'index.html#script' });
+  vm.runInNewContext(scriptCode, sandbox, { filename: 'index.html#script' });
   if (!exported) throw new Error('Failed to export Text Bridge API');
-  return { api: exported, store };
+  return { api: exported, store, html };
 }
+
+test('index.html has zero ntfy.sh references and includes Firebase REST DB_URL config', () => {
+  const { api, html } = loadTextBridge();
+  assert.equal(/ntfy\.sh/i.test(html), false, 'Must not reference ntfy.sh anywhere');
+  assert.match(html, /const DB_URL = "PASTE_YOUR_DATABASE_URL_HERE";/);
+  assert.equal(api.getConfiguredDbUrl(), null);
+  assert.equal(
+    api.getConfiguredDbUrl('https://demo-default-rtdb.firebaseio.com///'),
+    'https://demo-default-rtdb.firebaseio.com'
+  );
+  assert.equal(
+    api.buildMessagesUrl('abcd1234efgh5678', 'https://demo-default-rtdb.firebaseio.com/'),
+    'https://demo-default-rtdb.firebaseio.com/rooms/abcd1234efgh5678/messages.json'
+  );
+  assert.equal(
+    api.buildPresenceUrl('abcd1234efgh5678', 'https://demo-default-rtdb.firebaseio.com/'),
+    'https://demo-default-rtdb.firebaseio.com/rooms/abcd1234efgh5678/presence.json'
+  );
+  assert.equal(
+    api.buildMessagesPollUrl('abcd1234efgh5678', 'https://demo-default-rtdb.firebaseio.com/'),
+    'https://demo-default-rtdb.firebaseio.com/rooms/abcd1234efgh5678/messages.json?orderBy=%22%24key%22&limitToLast=200'
+  );
+});
 
 test('parseModeFromSearch selects PC or phone mode', () => {
   const { api } = loadTextBridge();
@@ -122,82 +150,131 @@ test('accounts use tb_accounts and tb_session, reuse room on sign-in, and valida
   assert.equal(api.restoreSavedAccount().account.username, 'Alex_1');
 });
 
-test('parseNdjsonResponse parses text and presence lines, counts checked messages, and dedupes by id', () => {
+test('parseFirebaseMessagesPayload and parseFirebasePresenceEvent handle put, patch, null data, and push-ID dedupe', () => {
   const { api } = loadTextBridge();
   const seen = new Set<string>();
-  const ndjson = [
-    JSON.stringify({ id: '1', event: 'open', topic: 'textbridge-abc' }),
-    JSON.stringify({ id: '2', event: 'message', message: JSON.stringify({ type: 'text', id: 'msg-a', text: 'hello', sentAt: 1000 }) }),
-    JSON.stringify({ id: '2b', event: 'message', message: JSON.stringify({ type: 'text', id: 'msg-a', text: 'hello', sentAt: 1000 }) }),
-    JSON.stringify({ id: '3', event: 'message', message: JSON.stringify({ type: 'other', text: 'skip' }) }),
-    JSON.stringify({ id: '4', event: 'message', message: JSON.stringify({ type: 'text', id: 'msg-b', text: 'world', sentAt: 2000 }) }),
-    JSON.stringify({ id: '5', event: 'message', message: JSON.stringify({ type: 'presence', id: 'pres-1', sentAt: 5000 }) }),
-    '{broken-json',
-  ].join('\n');
 
-  const result = api.parseNdjsonResponse(ndjson, seen);
-  assert.equal(result.checkedCount, 5);
-  assert.equal(result.items.length, 2);
-  assert.equal(result.items[0].id, 'msg-a');
-  assert.equal(result.items[0].text, 'hello');
-  assert.equal(result.items[1].id, 'msg-b');
-  assert.equal(result.items[1].text, 'world');
-  assert.equal(result.latestPresenceAt, 5000);
-  assert.equal(result.latestActivityAt, 5000);
-  assert.equal(seen.has('msg-a'), true);
-  assert.equal(seen.has('pres-1'), true);
-});
-
-test('postRelayPayload enforces 3800-byte cap and uses CORS POST without no-cors fallback', async () => {
-  const calls: Array<{ mode: string; contentType: string; body: string }> = [];
-  const { api } = loadTextBridge({
-    fetch: async (_url: string, opts: any) => {
-      calls.push({
-        mode: opts.mode,
-        contentType: opts.headers && opts.headers['Content-Type'],
-        body: opts.body,
-      });
-      return { ok: true, status: 200 };
-    },
-  });
-
-  await assert.rejects(
-    () => api.postRelayPayload('abcd1234efgh5678', { type: 'text', id: 'id1', text: 'x'.repeat(3800), sentAt: 1000 }),
-    /Text is too long\. Please shorten it\./
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(api.parseFirebaseMessagesPayload('put', JSON.stringify({ path: '/', data: null }), seen))),
+    []
   );
 
-  const res = await api.postRelayPayload('abcd1234efgh5678', { type: 'text', id: 'id2', text: 'hello', sentAt: 1234 });
-  assert.equal(res.ok, true);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].mode, 'cors');
-  assert.equal(calls[0].contentType, 'text/plain');
-  assert.equal(JSON.parse(calls[0].body).id, 'id2');
-
-  const { api: apiFail } = loadTextBridge({
-    fetch: async () => {
-      throw new TypeError('Failed to fetch');
+  const initialPut = JSON.stringify({
+    path: '/',
+    data: {
+      '-O1': { type: 'text', text: 'first', id: 'c1', sentAt: 1000 },
+      '-O2': { type: 'text', text: 'second', id: 'c2', sentAt: 2000 },
+      '-O3': null,
     },
   });
-  await assert.rejects(
-    () => apiFail.postRelayPayload('abcd1234efgh5678', { type: 'text', id: 'id3', text: 'hi', sentAt: 1234 }),
-    (err: any) => err && err.name === 'TypeError' && err.message === 'Failed to fetch'
+  const firstBatch = api.parseFirebaseMessagesPayload('put', initialPut, seen);
+  assert.equal(firstBatch.length, 2);
+  assert.equal(firstBatch[0].id, '-O1');
+  assert.equal(firstBatch[1].id, '-O2');
+  assert.equal(seen.has('-O1'), true);
+  assert.equal(seen.has('-O2'), true);
+
+  // Duplicate put for /-O2 should be skipped
+  const dupSingle = api.parseFirebaseMessagesPayload(
+    'put',
+    JSON.stringify({ path: '/-O2', data: { type: 'text', text: 'second', id: 'c2', sentAt: 2000 } }),
+    seen
   );
+  assert.equal(dupSingle.length, 0);
+
+  // New patch at /-O4 should be accepted
+  const patchSingle = api.parseFirebaseMessagesPayload(
+    'patch',
+    JSON.stringify({ path: '/-O4', data: { type: 'text', text: 'third', id: 'c3', sentAt: 3000 } }),
+    seen
+  );
+  assert.equal(patchSingle.length, 1);
+  assert.equal(patchSingle[0].id, '-O4');
+  assert.equal(patchSingle[0].text, 'third');
+
+  // Presence put & patch parsing
+  assert.equal(api.parseFirebasePresenceEvent(JSON.stringify({ path: '/', data: null })), null);
+  assert.equal(api.parseFirebasePresenceEvent(JSON.stringify({ path: '/', data: { sentAt: 4500 } })), 4500);
+  assert.equal(api.parseFirebasePresenceEvent(JSON.stringify({ path: '/sentAt', data: 6700 })), 6700);
 });
 
-test('formatSendErrorMessage and CONFIG timeouts/backoffs match specification', () => {
+test('postFirebaseMessage, putFirebasePresence, and fetchPcRefresh use Firebase REST endpoints and JSON headers', async () => {
+  const calls: Array<{ url: string; method: string; contentType: string; body: string | undefined }> = [];
+  const { api } = loadTextBridge(
+    {
+      fetch: async (url: string, opts: any) => {
+        calls.push({
+          url,
+          method: opts.method,
+          contentType: opts.headers && opts.headers['Content-Type'],
+          body: opts.body,
+        });
+        if (url.includes('/messages.json?')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              '-O10': { type: 'text', text: 'from refresh', id: 'c10', sentAt: 9000 },
+            }),
+          };
+        }
+        if (url.endsWith('/presence.json') && opts.method === 'GET') {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ sentAt: 9500 }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ name: '-O99' }),
+        };
+      },
+    },
+    'https://tb-test-default-rtdb.firebaseio.com/'
+  );
+
+  const postRes = await api.postFirebaseMessage('abcd1234efgh5678', { id: 'msg1', text: 'hello firebase', sentAt: 1234 });
+  assert.equal(postRes.ok, true);
+  assert.equal(postRes.pushId, '-O99');
+  assert.equal(calls[0].url, 'https://tb-test-default-rtdb.firebaseio.com/rooms/abcd1234efgh5678/messages.json');
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].contentType, 'application/json');
+  assert.deepEqual(JSON.parse(calls[0].body!), {
+    type: 'text',
+    text: 'hello firebase',
+    id: 'msg1',
+    sentAt: 1234,
+  });
+
+  const presRes = await api.putFirebasePresence('abcd1234efgh5678', 5678);
+  assert.equal(presRes.ok, true);
+  assert.equal(calls[1].url, 'https://tb-test-default-rtdb.firebaseio.com/rooms/abcd1234efgh5678/presence.json');
+  assert.equal(calls[1].method, 'PUT');
+  assert.equal(calls[1].contentType, 'application/json');
+  assert.deepEqual(JSON.parse(calls[1].body!), { sentAt: 5678 });
+
+  const seen = new Set<string>();
+  const refreshRes = await api.fetchPcRefresh('abcd1234efgh5678', seen);
+  assert.equal(refreshRes.items.length, 1);
+  assert.equal(refreshRes.items[0].id, '-O10');
+  assert.equal(refreshRes.latestPresenceAt, 9500);
+  assert.equal(refreshRes.latestActivityAt, 9500);
+});
+
+test('formatSendFailureText and CONFIG match specification', () => {
   const { api } = loadTextBridge();
   assert.equal(api.CONFIG.SEND_TIMEOUT_MS, 20000);
   assert.deepEqual(JSON.parse(JSON.stringify(api.CONFIG.RETRY_DELAYS_MS)), [2000, 4000, 8000, 16000, 32000]);
   assert.equal(api.CONFIG.PRESENCE_INTERVAL_MS, 30000);
   assert.equal(api.CONFIG.PHONE_ONLINE_WINDOW_MS, 90000);
+  assert.equal(api.CONFIG.PHONE_PILL_REFRESH_MS, 15000);
 
-  const abortErr = new Error('signal is aborted without reason');
-  abortErr.name = 'AbortError';
   assert.equal(
-    api.formatSendErrorMessage(abortErr),
-    'Timed out waiting for the network. Your text is saved and will retry.'
+    api.formatSendFailureText(new TypeError('Failed to fetch')),
+    'Send failed: TypeError - Failed to fetch. Your text is saved and will retry.'
   );
-  assert.equal(api.formatSendErrorMessage(new TypeError('Failed to fetch')), 'TypeError - Failed to fetch');
 });
 
 test('outbox, history (last 100), and received (last 200) localStorage helpers cap and persist', () => {
