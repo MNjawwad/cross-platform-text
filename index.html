@@ -1,12 +1,12 @@
 <!--
   Text Bridge — Single-File Deployment Guide
   ========================================
-  1. This entire application lives in this single index.html file with no build
-     step and no external dependencies or CDNs.
-  2. Host this file on any HTTPS static host (for example: Netlify Drop,
-     Vercel, GitHub Pages, or Cloudflare Pages).
+  1. This entire app lives in this single index.html file with no build step,
+     no frameworks, and no external scripts or CDNs.
+  2. Host this file on any HTTPS static host (for example: Netlify, Vercel,
+     GitHub Pages, or Cloudflare Pages).
   3. HTTPS is required so mobile browsers allow microphone access for voice
-     dictation (Web Speech API), clipboard access, and Web Share.
+     dictation (Web Speech API) and clipboard/share APIs.
 -->
 <!doctype html>
 <html lang="en">
@@ -21,13 +21,10 @@
     <meta name="twitter:card" content="summary_large_image" />
     <style>
       /* =====================================================================
-         SECTION: DESIGN TOKENS & THEME (LIGHT + DARK MODE)
+         DESIGN TOKENS & THEMING (LIGHT + DARK MODE)
          ===================================================================== */
       :root {
-        --bg-base: #f5f6fb;
-        --bg-mesh-1: rgba(79, 70, 229, 0.14);
-        --bg-mesh-2: rgba(124, 58, 237, 0.12);
-        --bg-mesh-3: rgba(219, 39, 119, 0.10);
+        --bg-page: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 50%, #fdf2f8 100%);
         --surface: #ffffff;
         --surface-subtle: #f8fafc;
         --surface-input: #ffffff;
@@ -36,61 +33,52 @@
         --text-primary: #0f172a;
         --text-secondary: #475569;
         --text-muted: #64748b;
-        --text-interim: #64748b;
-        --shadow-card: 0 12px 32px -12px rgba(15, 23, 42, 0.10), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
-        --grad-brand: linear-gradient(135deg, #4f46e5 0%, #7c3aed 52%, #db2777 100%);
-        --grad-btn: linear-gradient(135deg, #4338ca 0%, #6d28d9 52%, #be185d 100%);
-        --grad-btn-hover: linear-gradient(135deg, #4f46e5 0%, #7c3aed 52%, #db2777 100%);
-        --grad-status-bg: linear-gradient(135deg, rgba(79, 70, 229, 0.10), rgba(124, 58, 237, 0.10), rgba(219, 39, 119, 0.10));
-        --accent: #5b21b6;
-        --focus-ring: #7c3aed;
+        --shadow-card: 0 12px 32px -12px rgba(30, 27, 75, 0.12), 0 2px 8px -2px rgba(15, 23, 42, 0.06);
+        --grad-accent: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #db2777 100%);
+        --pill-bg: rgba(15, 23, 42, 0.04);
+        --focus-color: #4f46e5;
+        --dot-green: #16a34a;
         --error-bg: #fef2f2;
-        --error-border: rgba(220, 38, 38, 0.28);
+        --error-border: rgba(220, 38, 38, 0.30);
         --error-text: #b91c1c;
         --success-bg: #ecfdf5;
-        --success-border: rgba(5, 150, 105, 0.28);
+        --success-border: rgba(5, 150, 105, 0.30);
         --success-text: #047857;
-        --dot-waiting: #d97706;
-        --dot-connected: #059669;
+        --danger-btn: #dc2626;
+        --danger-btn-hover: #b91c1c;
         --radius-card: 16px;
         --radius-control: 12px;
       }
 
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg-base: #0b0c14;
-          --bg-mesh-1: rgba(79, 70, 229, 0.22);
-          --bg-mesh-2: rgba(124, 58, 237, 0.20);
-          --bg-mesh-3: rgba(219, 39, 119, 0.16);
+          --bg-page: linear-gradient(135deg, #0b0d1a 0%, #151129 52%, #1d0e1c 100%);
           --surface: #141625;
           --surface-subtle: #1c1f33;
-          --surface-input: #0f111d;
-          --border: rgba(248, 250, 252, 0.11);
-          --border-strong: rgba(248, 250, 252, 0.22);
+          --surface-input: #0e101c;
+          --border: rgba(248, 250, 252, 0.12);
+          --border-strong: rgba(248, 250, 252, 0.24);
           --text-primary: #f8fafc;
           --text-secondary: #cbd5e1;
           --text-muted: #94a3b8;
-          --text-interim: #94a3b8;
-          --shadow-card: 0 16px 36px -12px rgba(0, 0, 0, 0.55), 0 2px 8px -1px rgba(0, 0, 0, 0.35);
-          --grad-brand: linear-gradient(135deg, #818cf8 0%, #a78bfa 52%, #f472b6 100%);
-          --grad-btn: linear-gradient(135deg, #4f46e5 0%, #7c3aed 52%, #db2777 100%);
-          --grad-btn-hover: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
-          --grad-status-bg: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(139, 92, 246, 0.18), rgba(236, 72, 153, 0.18));
-          --accent: #c4b5fd;
-          --focus-ring: #a78bfa;
-          --error-bg: rgba(127, 29, 29, 0.35);
+          --shadow-card: 0 16px 36px -12px rgba(0, 0, 0, 0.60), 0 2px 10px -2px rgba(0, 0, 0, 0.40);
+          --grad-accent: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+          --pill-bg: rgba(248, 250, 252, 0.07);
+          --focus-color: #a78bfa;
+          --dot-green: #4ade80;
+          --error-bg: rgba(127, 29, 29, 0.40);
           --error-border: rgba(248, 113, 113, 0.35);
           --error-text: #fca5a5;
-          --success-bg: rgba(6, 78, 59, 0.38);
+          --success-bg: rgba(6, 78, 59, 0.42);
           --success-border: rgba(52, 211, 153, 0.35);
           --success-text: #6ee7b7;
-          --dot-waiting: #fbbf24;
-          --dot-connected: #34d399;
+          --danger-btn: #dc2626;
+          --danger-btn-hover: #ef4444;
         }
       }
 
       /* =====================================================================
-         SECTION: BASE & TYPOGRAPHY
+         BASE & LAYOUT
          ===================================================================== */
       *, *::before, *::after {
         box-sizing: border-box;
@@ -103,15 +91,11 @@
       }
 
       body {
-        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
         font-size: 16px;
         line-height: 1.5;
         color: var(--text-primary);
-        background-color: var(--bg-base);
-        background-image:
-          radial-gradient(circle at 12% 8%, var(--bg-mesh-1), transparent 42%),
-          radial-gradient(circle at 88% 12%, var(--bg-mesh-3), transparent 40%),
-          radial-gradient(circle at 50% 90%, var(--bg-mesh-2), transparent 50%);
+        background: var(--bg-page);
         background-attachment: fixed;
         -webkit-font-smoothing: antialiased;
       }
@@ -125,11 +109,11 @@
       }
 
       :focus-visible {
-        outline: 2px solid var(--focus-ring);
+        outline: 2px solid var(--focus-color);
         outline-offset: 2px;
       }
 
-      .app-shell {
+      .app-main {
         width: 100%;
         min-height: 100dvh;
       }
@@ -141,22 +125,22 @@
       }
 
       .phone-container {
-        max-width: 540px;
+        max-width: 560px;
         margin: 0 auto;
+        min-height: 100dvh;
         padding-top: max(16px, env(safe-area-inset-top));
         padding-bottom: max(24px, env(safe-area-inset-bottom));
         padding-left: max(16px, env(safe-area-inset-left));
         padding-right: max(16px, env(safe-area-inset-right));
-        min-height: 100dvh;
         display: flex;
         flex-direction: column;
         gap: 16px;
       }
 
       /* =====================================================================
-         SECTION: ANIMATIONS
+         ANIMATIONS (200-400ms, ease-out, reduced-motion safe)
          ===================================================================== */
-      @keyframes fadeSlideIn {
+      @keyframes cardFadeSlideIn {
         from {
           opacity: 0;
           transform: translateY(10px);
@@ -167,18 +151,7 @@
         }
       }
 
-      @keyframes fadeOut {
-        from {
-          opacity: 1;
-          transform: translateY(0);
-        }
-        to {
-          opacity: 0;
-          transform: translateY(-6px);
-        }
-      }
-
-      @keyframes itemSlideIn {
+      @keyframes itemSlideDown {
         from {
           opacity: 0;
           transform: translateY(-12px);
@@ -189,28 +162,34 @@
         }
       }
 
-      @keyframes pulseDot {
+      @keyframes pulseGreenDot {
         0%, 100% {
           transform: scale(1);
           opacity: 1;
         }
         50% {
-          transform: scale(1.28);
-          opacity: 0.65;
+          transform: scale(1.3);
+          opacity: 0.6;
         }
       }
 
-      .anim-card-in {
-        animation: fadeSlideIn 220ms ease-out both;
+      @keyframes pulseRecDot {
+        0%, 100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+        50% {
+          transform: scale(1.35);
+          opacity: 0.5;
+        }
       }
 
-      .anim-fade-out {
-        animation: fadeOut 220ms ease-out forwards;
-        pointer-events: none;
+      .card-enter {
+        animation: cardFadeSlideIn 260ms ease-out both;
       }
 
-      .anim-item-in {
-        animation: itemSlideIn 280ms ease-out both;
+      .item-enter {
+        animation: itemSlideDown 260ms ease-out both;
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -221,14 +200,14 @@
       }
 
       /* =====================================================================
-         SECTION: SHARED COMPONENTS (BRAND, CARDS, FORMS, BUTTONS, STATUS)
+         SHARED UI ELEMENTS
          ===================================================================== */
       .brand-title {
-        font-size: 1.75rem;
-        font-weight: 700;
+        font-size: 1.85rem;
+        font-weight: 750;
         letter-spacing: -0.025em;
         line-height: 1.2;
-        background: var(--grad-brand);
+        background: var(--grad-accent);
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
@@ -242,31 +221,6 @@
         padding: 24px;
       }
 
-      .auth-hero {
-        text-align: center;
-        margin: 20px auto 24px;
-        max-width: 560px;
-      }
-
-      .auth-hero .brand-title {
-        font-size: 2.15rem;
-        margin-bottom: 8px;
-      }
-
-      .auth-subtitle {
-        color: var(--text-secondary);
-        font-size: 1rem;
-        text-wrap: balance;
-      }
-
-      .auth-stack {
-        max-width: 460px;
-        margin: 0 auto;
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-      }
-
       .card-title {
         font-size: 1.25rem;
         font-weight: 650;
@@ -275,10 +229,16 @@
         color: var(--text-primary);
       }
 
-      .form-stack {
+      .stack-md {
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 16px;
+      }
+
+      .stack-lg {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
       }
 
       .field {
@@ -288,7 +248,7 @@
       }
 
       .field label {
-        font-size: 0.925rem;
+        font-size: 0.95rem;
         font-weight: 600;
         color: var(--text-primary);
       }
@@ -304,13 +264,13 @@
         width: 100%;
         font-family: inherit;
         font-size: 16px;
-        line-height: 1.45;
+        line-height: 1.5;
         color: var(--text-primary);
         background: var(--surface-input);
         border: 1px solid var(--border-strong);
         border-radius: var(--radius-control);
         padding: 12px 14px;
-        transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
+        transition: border-color 200ms ease-out, box-shadow 200ms ease-out;
       }
 
       input[type="text"],
@@ -322,13 +282,8 @@
       input[type="email"]:focus,
       textarea:focus {
         outline: none;
-        border-color: var(--focus-ring);
-        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
-      }
-
-      textarea {
-        resize: vertical;
-        min-height: 160px;
+        border-color: var(--focus-color);
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
       }
 
       .btn {
@@ -345,8 +300,7 @@
         border-radius: var(--radius-control);
         border: 1px solid transparent;
         cursor: pointer;
-        text-decoration: none;
-        transition: transform 150ms ease-out, filter 180ms ease-out, background-color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
+        transition: transform 200ms ease-out, filter 200ms ease-out, background-color 200ms ease-out, border-color 200ms ease-out;
       }
 
       .btn:active:not(:disabled) {
@@ -360,14 +314,11 @@
 
       .btn-primary {
         color: #ffffff;
-        background: var(--grad-btn);
-        box-shadow: 0 6px 18px -6px rgba(109, 40, 217, 0.55);
+        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #db2777 100%);
       }
 
       .btn-primary:hover:not(:disabled) {
-        background: var(--grad-btn-hover);
-        filter: brightness(1.06);
-        box-shadow: 0 8px 22px -6px rgba(124, 58, 237, 0.65);
+        filter: brightness(1.10);
       }
 
       .btn-secondary {
@@ -377,17 +328,17 @@
       }
 
       .btn-secondary:hover:not(:disabled) {
-        background: var(--surface);
-        border-color: var(--focus-ring);
+        border-color: var(--focus-color);
+        filter: brightness(0.98);
       }
 
-      .btn-danger {
+      .btn-danger-outline {
         color: var(--error-text);
         background: transparent;
         border-color: var(--error-border);
       }
 
-      .btn-danger:hover:not(:disabled) {
+      .btn-danger-outline:hover:not(:disabled) {
         background: var(--error-bg);
       }
 
@@ -398,66 +349,37 @@
         border-radius: 10px;
       }
 
-      .btn-link {
-        background: transparent;
-        border: none;
-        color: var(--accent);
-        font-family: inherit;
-        font-size: 0.95rem;
-        font-weight: 600;
-        padding: 10px 14px;
-        min-height: 44px;
-        cursor: pointer;
-        border-radius: 10px;
-        transition: background-color 180ms ease-out, transform 150ms ease-out;
-      }
-
-      .btn-link:hover {
-        background: var(--grad-status-bg);
-      }
-
-      .btn-link:active {
-        transform: scale(0.98);
-      }
-
-      .demo-note {
+      .muted-note {
         font-size: 0.85rem;
         color: var(--text-muted);
-        text-align: center;
-        margin-top: 4px;
       }
 
-      .secondary-toggle-wrap {
-        text-align: center;
-      }
-
-      .form-feedback {
+      .feedback {
         font-size: 0.925rem;
-        border-radius: 10px;
+        border-radius: var(--radius-control);
         padding: 10px 12px;
         border: 1px solid transparent;
       }
 
-      .form-feedback.error {
+      .feedback.error {
         background: var(--error-bg);
         border-color: var(--error-border);
         color: var(--error-text);
       }
 
-      .form-feedback.success {
+      .feedback.success {
         background: var(--success-bg);
         border-color: var(--success-border);
         color: var(--success-text);
       }
 
-      /* Connection status pill with subtle pulsing dot */
       .status-pill {
         display: inline-flex;
         align-items: center;
         gap: 8px;
         padding: 6px 12px;
         border-radius: 999px;
-        background: var(--grad-status-bg);
+        background: var(--pill-bg);
         border: 1px solid var(--border);
         font-size: 0.875rem;
         font-weight: 600;
@@ -469,19 +391,38 @@
         width: 9px;
         height: 9px;
         border-radius: 50%;
-        background-color: var(--dot-waiting);
-        animation: pulseDot 2s ease-in-out infinite;
+        background-color: var(--dot-green);
+        animation: pulseGreenDot 2.2s ease-in-out infinite;
         flex-shrink: 0;
       }
 
-      .status-pill.connected .status-dot {
-        background-color: var(--dot-connected);
+      /* =====================================================================
+         PC AUTH & DASHBOARD STYLES
+         ===================================================================== */
+      .pc-auth-header {
+        text-align: center;
+        margin-bottom: 24px;
       }
 
-      /* =====================================================================
-         SECTION: PC WORKSPACE UI
-         ===================================================================== */
-      .pc-header {
+      .pc-auth-header .brand-title {
+        font-size: 2.2rem;
+        margin-bottom: 6px;
+      }
+
+      .pc-auth-subtitle {
+        color: var(--text-secondary);
+        font-size: 1rem;
+      }
+
+      .pc-auth-grid {
+        max-width: 480px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .pc-dash-header {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -490,54 +431,40 @@
         margin-bottom: 20px;
       }
 
-      .pc-header-left {
+      .pc-dash-brand-group {
         display: flex;
         align-items: center;
         gap: 12px;
         flex-wrap: wrap;
       }
 
-      .pc-header-right {
+      .pc-dash-user-group {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 12px;
         flex-wrap: wrap;
       }
 
-      .user-identity {
+      .signed-in-text {
         font-size: 0.95rem;
         color: var(--text-secondary);
-        font-weight: 500;
       }
 
-      .user-identity strong {
+      .signed-in-text strong {
         color: var(--text-primary);
-        font-weight: 650;
       }
 
-      .workspace-stack {
+      .panel-top {
         display: flex;
-        flex-direction: column;
-        gap: 20px;
-      }
-
-      .panel-header {
-        display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
         gap: 12px;
         margin-bottom: 16px;
+        flex-wrap: wrap;
       }
 
-      .panel-header h2 {
-        font-size: 1.15rem;
-        font-weight: 650;
-      }
-
-      .panel-count {
-        font-size: 0.875rem;
-        color: var(--text-muted);
-        font-variant-numeric: tabular-nums;
+      .panel-top .card-title {
+        margin-bottom: 0;
       }
 
       .empty-state {
@@ -547,10 +474,9 @@
         background: var(--surface-subtle);
         border: 1px dashed var(--border-strong);
         border-radius: var(--radius-control);
-        font-size: 0.98rem;
       }
 
-      .messages-list {
+      .received-list {
         list-style: none;
         margin: 0;
         padding: 0;
@@ -559,7 +485,7 @@
         gap: 12px;
       }
 
-      .message-item {
+      .received-item {
         background: var(--surface-subtle);
         border: 1px solid var(--border);
         border-radius: var(--radius-control);
@@ -569,73 +495,53 @@
         gap: 12px;
       }
 
-      .message-text {
-        font-size: 1rem;
-        line-height: 1.55;
-        color: var(--text-primary);
+      .received-text {
         white-space: pre-wrap;
         word-break: break-word;
+        font-size: 1rem;
+        color: var(--text-primary);
       }
 
-      .message-footer {
+      .received-actions {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
+        justify-content: flex-end;
+        gap: 8px;
         flex-wrap: wrap;
       }
 
-      .message-time {
-        font-size: 0.825rem;
-        color: var(--text-muted);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .message-actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .connect-grid {
+      .phone-link-grid {
         display: grid;
         grid-template-columns: auto 1fr;
         gap: 24px;
         align-items: center;
       }
 
-      .qr-frame {
+      .qr-box {
         background: #ffffff;
-        padding: 12px;
-        border-radius: 14px;
+        padding: 10px;
+        border-radius: var(--radius-control);
         border: 1px solid rgba(15, 23, 42, 0.12);
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 184px;
-        height: 184px;
-        flex-shrink: 0;
       }
 
-      .qr-frame svg {
-        width: 160px;
-        height: 160px;
+      .qr-box canvas {
         display: block;
+        width: 176px;
+        height: 176px;
+        image-rendering: pixelated;
       }
 
-      .link-panel {
+      .link-controls {
         display: flex;
         flex-direction: column;
         gap: 12px;
         min-width: 0;
       }
 
-      .link-hint {
-        font-size: 0.925rem;
-        color: var(--text-secondary);
-      }
-
-      .link-actions {
+      .link-btn-row {
         display: flex;
         flex-wrap: wrap;
         gap: 10px;
@@ -648,140 +554,92 @@
         .card {
           padding: 18px;
         }
-        .connect-grid {
+        .phone-link-grid {
           grid-template-columns: 1fr;
           justify-items: start;
-        }
-        .qr-frame {
-          width: 176px;
-          height: 176px;
         }
       }
 
       /* =====================================================================
-         SECTION: PHONE UI
+         PHONE MODE STYLES
          ===================================================================== */
       .phone-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        gap: 12px;
         flex-wrap: wrap;
       }
 
       .phone-header .brand-title {
-        font-size: 1.45rem;
+        font-size: 1.55rem;
       }
 
-      .phone-user-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-
-      .choice-buttons {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        margin-top: 8px;
-      }
-
-      .choice-buttons .btn {
-        width: 100%;
-        min-height: 52px;
-      }
-
-      .phone-form-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin-bottom: 12px;
-      }
-
-      .phone-form-top .card-title {
-        margin-bottom: 0;
-      }
-
-      .composer-card {
+      .phone-composer {
         display: flex;
         flex-direction: column;
         gap: 14px;
+        flex: 1;
       }
 
-      .composer-card textarea {
-        min-height: 200px;
+      .phone-textarea {
+        min-height: 40vh;
         font-size: 17px;
-        line-height: 1.5;
+        line-height: 1.55;
+        resize: vertical;
       }
 
-      .interim-preview {
-        font-size: 16px;
-        line-height: 1.45;
-        color: var(--text-interim);
-        background: var(--surface-subtle);
-        border: 1px dashed var(--border-strong);
-        border-radius: 10px;
-        padding: 10px 12px;
-        font-style: italic;
-        word-break: break-word;
-      }
-
-      .composer-meta {
+      .phone-actions {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        font-size: 0.875rem;
-        color: var(--text-muted);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .composer-meta.over-limit {
-        color: var(--error-text);
-        font-weight: 600;
-      }
-
-      .composer-actions {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
+        flex-direction: column;
         gap: 12px;
       }
 
-      .composer-actions .btn {
-        min-height: 54px;
-        font-size: 1.05rem;
+      .phone-actions .btn {
         width: 100%;
+        min-height: 52px;
+        font-size: 1.05rem;
       }
 
-      .btn-dictate-active {
+      .btn-dictating {
         color: #ffffff;
-        background: #be123c;
+        background: var(--danger-btn);
         border-color: transparent;
       }
 
-      .btn-dictate-active:hover:not(:disabled) {
-        background: #9f1239;
+      .btn-dictating:hover:not(:disabled) {
+        background: var(--danger-btn-hover);
+      }
+
+      .rec-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background-color: #ffffff;
+        animation: pulseRecDot 1s ease-in-out infinite;
+        flex-shrink: 0;
       }
     </style>
   </head>
   <body>
-    <main class="app-shell">
+    <main class="app-main">
       <!-- =================================================================
-           PC VIEW
+           PC MODE
            ================================================================= -->
-      <section id="pc-view" class="pc-container" hidden>
-        <div id="pc-auth-section">
-          <div class="auth-hero anim-card-in">
-            <h1 class="brand-title">Text Bridge</h1>
-            <p class="auth-subtitle">Dictate or type on your phone and send text straight to this browser.</p>
-          </div>
+      <section id="pc-mode" class="pc-container" hidden>
+        <div id="pc-storage-error" class="feedback error" role="alert" hidden></div>
 
-          <div class="auth-stack">
-            <section id="pc-signin-card" class="card anim-card-in" aria-labelledby="pc-signin-heading">
-              <h2 id="pc-signin-heading" class="card-title">Sign in to Text Bridge</h2>
-              <form id="pc-signin-form" class="form-stack" novalidate>
+        <!-- PC Auth Screen (both cards visible at the same time) -->
+        <div id="pc-auth-screen">
+          <header class="pc-auth-header card-enter">
+            <h1 class="brand-title">Text Bridge</h1>
+            <p class="pc-auth-subtitle">Dictate or type on your phone and receive it here.</p>
+          </header>
+
+          <div class="pc-auth-grid">
+            <section class="card card-enter" aria-labelledby="pc-signin-heading">
+              <h2 id="pc-signin-heading" class="card-title">Sign in</h2>
+              <form id="pc-signin-form" class="stack-md" novalidate>
                 <div class="field">
                   <label for="pc-signin-email">Email</label>
                   <input id="pc-signin-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
@@ -791,81 +649,74 @@
                   <input id="pc-signin-username" name="username" type="text" autocomplete="username" placeholder="your_username" required />
                 </div>
                 <button id="pc-signin-btn" type="submit" class="btn btn-primary">Sign in</button>
-                <div id="pc-signin-msg" class="form-feedback" aria-live="polite" hidden></div>
-                <p class="demo-note">Demo mode: no password required.</p>
+                <div id="pc-signin-feedback" class="feedback" aria-live="polite" hidden></div>
+                <p class="muted-note">Demo mode: no password required.</p>
               </form>
             </section>
 
-            <div class="secondary-toggle-wrap">
-              <button id="pc-show-signup-btn" type="button" class="btn-link" aria-expanded="false" aria-controls="pc-signup-card">
-                New here? Create an account
-              </button>
-            </div>
-
-            <section id="pc-signup-card" class="card anim-card-in" aria-labelledby="pc-signup-heading" hidden>
-              <h2 id="pc-signup-heading" class="card-title">Create an account</h2>
-              <form id="pc-signup-form" class="form-stack" novalidate>
+            <section class="card card-enter" aria-labelledby="pc-signup-heading">
+              <h2 id="pc-signup-heading" class="card-title">New here? Create an account</h2>
+              <form id="pc-signup-form" class="stack-md" novalidate>
                 <div class="field">
                   <label for="pc-signup-email">Email</label>
                   <input id="pc-signup-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
                 </div>
                 <div class="field">
                   <label for="pc-signup-username">Username</label>
-                  <input id="pc-signup-username" name="username" type="text" autocomplete="username" placeholder="alex_99" aria-describedby="pc-username-hint" required />
-                  <span id="pc-username-hint" class="field-hint">3–20 characters: letters, numbers, or underscores only.</span>
+                  <input id="pc-signup-username" name="username" type="text" autocomplete="username" placeholder="alex_99" aria-describedby="pc-username-rules" required />
+                  <span id="pc-username-rules" class="field-hint">3–20 characters: letters, numbers, or underscores.</span>
                 </div>
                 <button id="pc-signup-btn" type="submit" class="btn btn-primary">Create account</button>
-                <div id="pc-signup-msg" class="form-feedback" aria-live="polite" hidden></div>
-                <p class="demo-note">Demo mode: no password required.</p>
+                <div id="pc-signup-feedback" class="feedback" aria-live="polite" hidden></div>
+                <p class="muted-note">Demo mode: no password required.</p>
               </form>
             </section>
           </div>
         </div>
 
-        <div id="pc-workspace-section" hidden>
-          <header class="pc-header anim-card-in">
-            <div class="pc-header-left">
+        <!-- PC Dashboard -->
+        <div id="pc-dashboard" hidden>
+          <header class="pc-dash-header card-enter">
+            <div class="pc-dash-brand-group">
               <h1 class="brand-title">Text Bridge</h1>
-              <span class="user-identity">Signed in as <strong id="pc-active-username"></strong></span>
-            </div>
-            <div class="pc-header-right">
               <div id="pc-status-pill" class="status-pill" role="status" aria-live="polite">
                 <span class="status-dot" aria-hidden="true"></span>
                 <span id="pc-status-text">Waiting for phone</span>
               </div>
+            </div>
+            <div class="pc-dash-user-group">
+              <span class="signed-in-text">Signed in as <strong id="pc-signed-in-user"></strong></span>
               <button id="pc-signout-btn" type="button" class="btn btn-secondary btn-sm">Sign out</button>
             </div>
           </header>
 
-          <div class="workspace-stack">
-            <section class="card anim-card-in" aria-labelledby="pc-received-heading">
-              <div class="panel-header">
-                <h2 id="pc-received-heading">Received Text</h2>
-                <span id="pc-msg-count" class="panel-count">0 items</span>
+          <div class="stack-lg">
+            <section class="card card-enter" aria-labelledby="pc-received-heading">
+              <div class="panel-top">
+                <h2 id="pc-received-heading" class="card-title">Received Text</h2>
+                <button id="pc-clear-btn" type="button" class="btn btn-secondary btn-sm" aria-label="Clear all received texts">Clear</button>
               </div>
-              <div id="pc-empty-state" class="empty-state">
-                Nothing received yet. Send text from your phone.
-              </div>
-              <ul id="pc-messages-list" class="messages-list" aria-live="polite" hidden></ul>
+              <div id="pc-empty-state" class="empty-state">Nothing received yet. Send text from your phone.</div>
+              <ul id="pc-received-list" class="received-list" aria-live="polite" hidden></ul>
             </section>
 
-            <section class="card anim-card-in" aria-labelledby="pc-connect-heading">
-              <div class="panel-header">
-                <h2 id="pc-connect-heading">Connect your phone</h2>
-              </div>
-              <div class="connect-grid">
-                <div id="pc-qr-container" class="qr-frame" role="img" aria-label="QR code to open Text Bridge on your phone"></div>
-                <div class="link-panel">
-                  <p class="link-hint">Scan the QR code with your phone camera, or open this link on your phone:</p>
+            <section class="card card-enter" aria-labelledby="pc-phone-card-heading">
+              <h2 id="pc-phone-card-heading" class="card-title">Open on your phone</h2>
+              <div class="phone-link-grid">
+                <div id="pc-qr-wrap" class="qr-box">
+                  <canvas id="pc-qr-canvas" width="176" height="176" role="img" aria-label="QR code to open Text Bridge on your phone"></canvas>
+                </div>
+                <div class="link-controls">
                   <div class="field">
-                    <label for="pc-phone-link">Phone link</label>
-                    <input id="pc-phone-link" type="text" readonly aria-label="Phone connection link" />
+                    <label for="pc-phone-link-input">Phone link</label>
+                    <input id="pc-phone-link-input" type="text" readonly aria-label="Phone link URL" />
                   </div>
-                  <div class="link-actions">
+                  <div class="link-btn-row">
                     <button id="pc-copy-link-btn" type="button" class="btn btn-secondary btn-sm">Copy link</button>
                     <button id="pc-share-link-btn" type="button" class="btn btn-primary btn-sm">Share</button>
                   </div>
-                  <div id="pc-link-feedback" class="form-feedback" aria-live="polite" hidden></div>
+                  <div id="pc-qr-feedback" class="feedback error" aria-live="polite" hidden></div>
+                  <div id="pc-link-feedback" class="feedback" aria-live="polite" hidden></div>
                 </div>
               </div>
             </section>
@@ -874,90 +725,38 @@
       </section>
 
       <!-- =================================================================
-           PHONE VIEW
+           PHONE MODE (never shows any account screen)
            ================================================================= -->
-      <section id="phone-view" class="phone-container" hidden>
-        <header class="phone-header anim-card-in">
+      <section id="phone-mode" class="phone-container" hidden>
+        <header class="phone-header card-enter">
           <h1 class="brand-title">Text Bridge</h1>
-          <div id="phone-status-pill" class="status-pill" role="status" aria-live="polite" hidden>
+          <div class="status-pill" role="status" aria-live="polite">
             <span class="status-dot" aria-hidden="true"></span>
-            <span id="phone-status-text">Waiting for PC</span>
+            <span>Connected</span>
           </div>
         </header>
 
-        <div id="phone-user-bar" class="phone-user-bar anim-card-in" hidden>
-          <span class="user-identity">Signed in as <strong id="phone-active-username"></strong></span>
-          <button id="phone-signout-btn" type="button" class="btn btn-secondary btn-sm">Switch account</button>
-        </div>
-
-        <section id="phone-no-room-card" class="card anim-card-in" hidden>
-          <h2 class="card-title">Room link required</h2>
-          <p class="link-hint">Open Text Bridge on your PC first, sign in, and scan the QR code to connect your phone.</p>
+        <section id="phone-invalid-room" class="card card-enter" role="alert" hidden>
+          <h2 class="card-title">Missing room link</h2>
+          <p class="muted-note">Open Text Bridge on your PC, sign in, and scan the QR code or open the full link.</p>
         </section>
 
-        <div id="phone-auth-section" class="form-stack" hidden>
-          <section id="phone-choice-card" class="card anim-card-in" aria-labelledby="phone-choice-heading">
-            <h2 id="phone-choice-heading" class="card-title">Do you already have an account?</h2>
-            <div class="choice-buttons">
-              <button id="phone-choose-signin-btn" type="button" class="btn btn-primary">Yes, sign in</button>
-              <button id="phone-choose-signup-btn" type="button" class="btn btn-secondary">No, create an account</button>
-            </div>
-          </section>
-
-          <section id="phone-signin-card" class="card anim-card-in" aria-labelledby="phone-signin-heading" hidden>
-            <div class="phone-form-top">
-              <h2 id="phone-signin-heading" class="card-title">Sign in</h2>
-              <button id="phone-signin-back-btn" type="button" class="btn-link">Back</button>
-            </div>
-            <form id="phone-signin-form" class="form-stack" novalidate>
-              <div class="field">
-                <label for="phone-signin-email">Email</label>
-                <input id="phone-signin-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
-              </div>
-              <div class="field">
-                <label for="phone-signin-username">Username</label>
-                <input id="phone-signin-username" name="username" type="text" autocomplete="username" placeholder="your_username" required />
-              </div>
-              <button id="phone-signin-btn" type="submit" class="btn btn-primary">Sign in</button>
-              <div id="phone-signin-msg" class="form-feedback" aria-live="polite" hidden></div>
-              <p class="demo-note">Demo mode: no password required.</p>
-            </form>
-          </section>
-
-          <section id="phone-signup-card" class="card anim-card-in" aria-labelledby="phone-signup-heading" hidden>
-            <div class="phone-form-top">
-              <h2 id="phone-signup-heading" class="card-title">Create an account</h2>
-              <button id="phone-signup-back-btn" type="button" class="btn-link">Back</button>
-            </div>
-            <form id="phone-signup-form" class="form-stack" novalidate>
-              <div class="field">
-                <label for="phone-signup-email">Email</label>
-                <input id="phone-signup-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
-              </div>
-              <div class="field">
-                <label for="phone-signup-username">Username</label>
-                <input id="phone-signup-username" name="username" type="text" autocomplete="username" placeholder="alex_99" aria-describedby="phone-username-hint" required />
-                <span id="phone-username-hint" class="field-hint">3–20 characters: letters, numbers, or underscores only.</span>
-              </div>
-              <button id="phone-signup-btn" type="submit" class="btn btn-primary">Create account</button>
-              <div id="phone-signup-msg" class="form-feedback" aria-live="polite" hidden></div>
-              <p class="demo-note">Demo mode: no password required.</p>
-            </form>
-          </section>
-        </div>
-
-        <section id="phone-composer-section" class="card composer-card anim-card-in" aria-labelledby="phone-composer-label" hidden>
+        <section id="phone-composer-card" class="card phone-composer card-enter" aria-labelledby="phone-textarea-label" hidden>
           <div class="field">
-            <label id="phone-composer-label" for="phone-text-input">Message for your PC</label>
-            <textarea id="phone-text-input" placeholder="Tap Dictate to speak or type your text here..."></textarea>
+            <label id="phone-textarea-label" for="phone-textarea">Text for your PC</label>
+            <textarea id="phone-textarea" class="phone-textarea" placeholder="Type here or tap Dictate"></textarea>
           </div>
-          <div id="phone-interim-box" class="interim-preview" aria-live="off" hidden></div>
-          <div id="phone-byte-count" class="composer-meta">0 / 3,500 bytes</div>
-          <div class="composer-actions">
-            <button id="phone-dictate-btn" type="button" class="btn btn-secondary" aria-pressed="false">Dictate</button>
-            <button id="phone-send-btn" type="button" class="btn btn-primary">Send</button>
+
+          <div class="phone-actions">
+            <button id="phone-dictate-btn" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Start or stop voice dictation">
+              <span id="phone-rec-dot" class="rec-dot" aria-hidden="true" hidden></span>
+              <span id="phone-dictate-label">Dictate</span>
+            </button>
+            <button id="phone-send-btn" type="button" class="btn btn-primary">Send to PC</button>
           </div>
-          <div id="phone-composer-msg" class="form-feedback" aria-live="polite" hidden></div>
+
+          <div id="phone-speech-feedback" class="feedback error" aria-live="polite" hidden></div>
+          <div id="phone-send-feedback" class="feedback" aria-live="polite" hidden></div>
         </section>
       </section>
     </main>
@@ -970,109 +769,151 @@
            SECTION 1: CONFIG
            =================================================================== */
         var CONFIG = {
-          ACCOUNTS_STORAGE_KEY: 'textbridge.accounts',
-          PC_SESSION_KEY: 'textbridge.pc_session',
-          PHONE_SESSION_KEY: 'textbridge.phone_session',
-          MESSAGES_PREFIX: 'textbridge.messages.',
-          NTFY_BASE_URL: 'https://ntfy.sh',
+          ACCOUNTS_KEY: 'textbridge_accounts_v3',
+          SESSION_KEY: 'textbridge_session_v3',
+          NTFY_ORIGIN: 'https://ntfy.sh',
           TOPIC_PREFIX: 'textbridge-',
-          MAX_MESSAGE_BYTES: 3500,
-          HEARTBEAT_MS: 12000,
-          CONNECTION_TIMEOUT_MS: 32000,
-          AUTH_RPC_TIMEOUT_MS: 4500,
-          USERNAME_REGEX: /^[A-Za-z0-9_]{3,20}$/,
-          EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+          MAX_BODY_BYTES: 3800,
+          ROOM_LENGTH: 20,
+          ROOM_ALPHABET: 'abcdefghijklmnopqrstuvwxyz0123456789',
+          EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+          USERNAME_REGEX: /^[A-Za-z0-9_]{3,20}$/
         };
-
-        function utf8ByteLength(str) {
-          try {
-            if (typeof TextEncoder !== 'undefined') {
-              return new TextEncoder().encode(String(str)).length;
-            }
-          } catch (e) {}
-          var s = String(str);
-          var bytes = 0;
-          for (var i = 0; i < s.length; i++) {
-            var code = s.charCodeAt(i);
-            if (code < 0x80) bytes += 1;
-            else if (code < 0x800) bytes += 2;
-            else if (code >= 0xd800 && code <= 0xdbff) { bytes += 4; i++; }
-            else bytes += 3;
-          }
-          return bytes;
-        }
-
-        function generateRandomId(length) {
-          var len = length || 20;
-          var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-          var out = '';
-          try {
-            if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-              var maxValid = Math.floor(256 / alphabet.length) * alphabet.length;
-              var buf = new Uint8Array(len * 2);
-              while (out.length < len) {
-                crypto.getRandomValues(buf);
-                for (var i = 0; i < buf.length && out.length < len; i++) {
-                  if (buf[i] < maxValid) {
-                    out += alphabet.charAt(buf[i] % alphabet.length);
-                  }
-                }
-              }
-              return out;
-            }
-          } catch (e) {}
-          for (var j = 0; j < len; j++) {
-            out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
-          }
-          return out;
-        }
 
         function parseModeFromSearch(search) {
           try {
             var params = new URLSearchParams(search || '');
-            var isPhone = params.get('phone') === '1';
+            var phone = params.get('phone');
             var room = (params.get('room') || '').trim();
-            return {
-              mode: isPhone ? 'phone' : 'pc',
-              roomId: room
-            };
+            if (phone === '1') {
+              return { mode: 'phone', room: room };
+            }
+            return { mode: 'pc', room: room };
           } catch (e) {
-            return { mode: 'pc', roomId: '' };
+            return { mode: 'pc', room: '' };
           }
+        }
+
+        function utf8ByteLength(str) {
+          if (typeof TextEncoder !== 'undefined') {
+            return new TextEncoder().encode(String(str)).length;
+          }
+          var s = String(str);
+          var count = 0;
+          for (var i = 0; i < s.length; i++) {
+            var c = s.charCodeAt(i);
+            if (c < 0x80) count += 1;
+            else if (c < 0x800) count += 2;
+            else if (c >= 0xd800 && c <= 0xdbff) { count += 4; i++; }
+            else count += 3;
+          }
+          return count;
+        }
+
+        function generateRoomId() {
+          var chars = CONFIG.ROOM_ALPHABET;
+          var len = CONFIG.ROOM_LENGTH;
+          var result = '';
+          if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+            var limit = Math.floor(256 / chars.length) * chars.length;
+            var buf = new Uint8Array(len * 2);
+            while (result.length < len) {
+              crypto.getRandomValues(buf);
+              for (var i = 0; i < buf.length && result.length < len; i++) {
+                if (buf[i] < limit) {
+                  result += chars.charAt(buf[i] % chars.length);
+                }
+              }
+            }
+            return result;
+          }
+          for (var j = 0; j < len; j++) {
+            result += chars.charAt(Math.floor(Math.random() * chars.length));
+          }
+          return result;
         }
 
         /* ===================================================================
-           SECTION 2: ACCOUNTS
+           SECTION 2: STORAGE
            =================================================================== */
-        function readAccounts(storage) {
-          var store = storage || window.localStorage;
+        function isStorageAvailable() {
           try {
-            var raw = store.getItem(CONFIG.ACCOUNTS_STORAGE_KEY);
-            if (!raw) return {};
-            var parsed = JSON.parse(raw);
-            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-              return {};
-            }
-            return parsed;
-          } catch (e) {
-            return {};
-          }
-        }
-
-        function writeAccounts(accounts, storage) {
-          var store = storage || window.localStorage;
-          try {
-            store.setItem(CONFIG.ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+            var probeKey = '__tb_probe__';
+            window.localStorage.setItem(probeKey, '1');
+            window.localStorage.removeItem(probeKey);
             return true;
           } catch (e) {
             return false;
           }
         }
 
-        function validateEmail(email) {
-          var cleaned = String(email || '').trim().toLowerCase();
+        function readAccounts(storage) {
+          var store = storage || window.localStorage;
+          try {
+            var raw = store.getItem(CONFIG.ACCOUNTS_KEY);
+            if (!raw) return { ok: true, data: {} };
+            var parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              return { ok: true, data: {} };
+            }
+            return { ok: true, data: parsed };
+          } catch (e) {
+            return { ok: false, error: 'Browser storage is unavailable or unreadable.' };
+          }
+        }
+
+        function writeAccounts(accounts, storage) {
+          var store = storage || window.localStorage;
+          try {
+            store.setItem(CONFIG.ACCOUNTS_KEY, JSON.stringify(accounts));
+            return { ok: true };
+          } catch (e) {
+            return { ok: false, error: 'Could not save account to browser storage.' };
+          }
+        }
+
+        function readSession(storage) {
+          var store = storage || window.localStorage;
+          try {
+            var raw = store.getItem(CONFIG.SESSION_KEY);
+            if (!raw) return { ok: true, data: null };
+            var parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed.username !== 'string') {
+              return { ok: true, data: null };
+            }
+            return { ok: true, data: { username: parsed.username } };
+          } catch (e) {
+            return { ok: false, error: 'Browser storage is unavailable.' };
+          }
+        }
+
+        function writeSession(username, storage) {
+          var store = storage || window.localStorage;
+          try {
+            store.setItem(CONFIG.SESSION_KEY, JSON.stringify({ username: username }));
+            return { ok: true };
+          } catch (e) {
+            return { ok: false, error: 'Could not save session to browser storage.' };
+          }
+        }
+
+        function clearSession(storage) {
+          var store = storage || window.localStorage;
+          try {
+            store.removeItem(CONFIG.SESSION_KEY);
+            return { ok: true };
+          } catch (e) {
+            return { ok: false, error: 'Could not clear session from browser storage.' };
+          }
+        }
+
+        /* ===================================================================
+           SECTION 3: ACCOUNTS
+           =================================================================== */
+        function validateEmail(rawEmail) {
+          var cleaned = String(rawEmail || '').trim().toLowerCase();
           if (!cleaned) {
-            return { ok: false, error: 'Please enter your email address.' };
+            return { ok: false, error: 'Please enter an email address.' };
           }
           if (!CONFIG.EMAIL_REGEX.test(cleaned)) {
             return { ok: false, error: 'Please enter a valid email address.' };
@@ -1080,95 +921,157 @@
           return { ok: true, value: cleaned };
         }
 
-        function validateUsername(username) {
-          var cleaned = String(username || '').trim();
+        function validateUsername(rawUsername) {
+          var cleaned = String(rawUsername || '').trim();
           if (!cleaned) {
             return { ok: false, error: 'Please enter a username.' };
           }
           if (!CONFIG.USERNAME_REGEX.test(cleaned)) {
-            return { ok: false, error: 'Username must be 3–20 characters using letters, numbers, or underscores only.' };
+            return { ok: false, error: 'Username must be 3 to 20 characters using letters, numbers, or underscores.' };
           }
           return { ok: true, value: cleaned, key: cleaned.toLowerCase() };
         }
 
-        function createAccountRecord(emailInput, usernameInput, roomIdOverride, storage) {
-          var emailCheck = validateEmail(emailInput);
+        function createAccount(rawEmail, rawUsername, storage) {
+          var emailCheck = validateEmail(rawEmail);
           if (!emailCheck.ok) return emailCheck;
 
-          var userCheck = validateUsername(usernameInput);
+          var userCheck = validateUsername(rawUsername);
           if (!userCheck.ok) return userCheck;
 
-          var accounts = readAccounts(storage);
+          var accResult = readAccounts(storage);
+          if (!accResult.ok) return accResult;
+          var accounts = accResult.data;
+
           if (Object.prototype.hasOwnProperty.call(accounts, userCheck.key)) {
             return { ok: false, error: 'That username is already taken. Please choose another.' };
           }
 
           var keys = Object.keys(accounts);
           for (var i = 0; i < keys.length; i++) {
-            var existing = accounts[keys[i]];
-            if (existing && String(existing.email || '').toLowerCase() === emailCheck.value) {
-              return { ok: false, error: 'An account with that email already exists.' };
+            var item = accounts[keys[i]];
+            if (item && String(item.email || '').toLowerCase() === emailCheck.value) {
+              return { ok: false, error: 'That email is already registered to an account.' };
             }
           }
 
-          var roomId = roomIdOverride || generateRandomId(20);
           var record = {
             username: userCheck.value,
             email: emailCheck.value,
-            createdAt: new Date().toISOString(),
-            sessionKey: roomId,
-            roomId: roomId
+            room: generateRoomId(),
+            createdAt: new Date().toISOString()
           };
 
           accounts[userCheck.key] = record;
-          if (!writeAccounts(accounts, storage)) {
-            return { ok: false, error: 'Could not save your account in browser storage.' };
-          }
+          var saveAcc = writeAccounts(accounts, storage);
+          if (!saveAcc.ok) return saveAcc;
+
+          var saveSess = writeSession(record.username, storage);
+          if (!saveSess.ok) return saveSess;
 
           return { ok: true, account: record };
         }
 
-        function signInAccountRecord(emailInput, usernameInput, options, storage) {
-          var opts = options || {};
-          var emailCheck = validateEmail(emailInput);
+        function signInAccount(rawEmail, rawUsername, storage) {
+          var emailCheck = validateEmail(rawEmail);
           if (!emailCheck.ok) return emailCheck;
 
-          var userCheck = validateUsername(usernameInput);
+          var userCheck = validateUsername(rawUsername);
           if (!userCheck.ok) return userCheck;
 
-          var accounts = readAccounts(storage);
-          var existing = Object.prototype.hasOwnProperty.call(accounts, userCheck.key)
+          var accResult = readAccounts(storage);
+          if (!accResult.ok) return accResult;
+          var accounts = accResult.data;
+
+          var found = Object.prototype.hasOwnProperty.call(accounts, userCheck.key)
             ? accounts[userCheck.key]
             : null;
 
-          if (!existing || String(existing.email || '').toLowerCase() !== emailCheck.value) {
-            return { ok: false, error: 'No account matches that username and email' };
+          if (!found || String(found.email || '').toLowerCase() !== emailCheck.value) {
+            return { ok: false, error: 'No account matches that username and email.' };
           }
 
-          if (opts.requireRoomId) {
-            if (existing.roomId && existing.roomId !== opts.requireRoomId && existing.sessionKey !== opts.requireRoomId) {
-              return { ok: false, error: 'No account matches that username and email' };
-            }
-          }
-
-          if (opts.rotateRoomForPc) {
-            var newRoomId = generateRandomId(20);
-            existing.roomId = newRoomId;
-            existing.sessionKey = newRoomId;
-            accounts[userCheck.key] = existing;
+          if (!found.room || typeof found.room !== 'string') {
+            found.room = generateRoomId();
+            accounts[userCheck.key] = found;
             writeAccounts(accounts, storage);
           }
 
-          return { ok: true, account: existing };
+          var saveSess = writeSession(found.username, storage);
+          if (!saveSess.ok) return saveSess;
+
+          return { ok: true, account: found };
+        }
+
+        function restoreSavedAccount(storage) {
+          var sessRes = readSession(storage);
+          if (!sessRes.ok || !sessRes.data) return null;
+          var accRes = readAccounts(storage);
+          if (!accRes.ok) return null;
+          var key = sessRes.data.username.toLowerCase();
+          if (!Object.prototype.hasOwnProperty.call(accRes.data, key)) {
+            return null;
+          }
+          return accRes.data[key];
         }
 
         /* ===================================================================
-           SECTION 3: IN-PAGE QR CODE GENERATOR (ISO/IEC 18004, EC LEVEL M)
+           SECTION 4: RELAY (ntfy.sh)
+           =================================================================== */
+        function buildTopic(room) {
+          return CONFIG.TOPIC_PREFIX + room;
+        }
+
+        function sendTextToRelay(room, text) {
+          var topic = buildTopic(room);
+          var body = JSON.stringify({ type: 'text', text: text });
+          var byteLen = utf8ByteLength(body);
+          if (byteLen > CONFIG.MAX_BODY_BYTES) {
+            return Promise.reject(new Error('Text is too long. Please shorten it.'));
+          }
+          var url = CONFIG.NTFY_ORIGIN + '/' + encodeURIComponent(topic);
+          return fetch(url, {
+            method: 'POST',
+            body: body
+          }).then(function (res) {
+            if (!res.ok) {
+              throw new Error('Failed to send (status ' + res.status + ').');
+            }
+            return true;
+          });
+        }
+
+        function subscribeToRelay(room, onText) {
+          var topic = buildTopic(room);
+          var seenIds = new Set();
+          var url = CONFIG.NTFY_ORIGIN + '/' + encodeURIComponent(topic) + '/sse';
+          var es = new EventSource(url);
+
+          es.onmessage = function (event) {
+            try {
+              var outer = JSON.parse(event.data);
+              if (!outer || outer.event !== 'message') return;
+              if (typeof outer.id === 'string') {
+                if (seenIds.has(outer.id)) return;
+                seenIds.add(outer.id);
+              }
+              if (typeof outer.message !== 'string') return;
+              var inner = JSON.parse(outer.message);
+              if (!inner || inner.type !== 'text' || typeof inner.text !== 'string') return;
+              onText(inner.text, outer.id || '');
+            } catch (e) {}
+          };
+
+          return es;
+        }
+
+        /* ===================================================================
+           SECTION 5: QR ENCODER (ISO/IEC 18004, Byte Mode, EC Level M, V1-V10)
            =================================================================== */
         var QR = (function () {
-          // Version 1..15, Error Correction Level M
+          // Version 1..10, EC Level M:
           // [totalCodewords, ecPerBlock, g1Count, g1DataLen, g2Count, g2DataLen]
-          var EC_M_TABLE = [
+          var EC_M = [
             null,
             [26, 10, 1, 16, 0, 0],
             [44, 16, 1, 28, 0, 0],
@@ -1179,15 +1082,10 @@
             [196, 18, 4, 31, 0, 0],
             [242, 22, 2, 38, 2, 39],
             [292, 22, 3, 36, 2, 37],
-            [346, 26, 4, 43, 1, 44],
-            [404, 30, 1, 50, 4, 51],
-            [466, 22, 6, 36, 2, 37],
-            [532, 22, 8, 37, 1, 38],
-            [581, 24, 4, 40, 5, 41],
-            [655, 24, 5, 41, 5, 42]
+            [346, 26, 4, 43, 1, 44]
           ];
 
-          var ALIGNMENT_TABLE = [
+          var ALIGN = [
             null,
             [],
             [6, 18],
@@ -1198,17 +1096,12 @@
             [6, 22, 38],
             [6, 24, 42],
             [6, 26, 46],
-            [6, 28, 50],
-            [6, 30, 54],
-            [6, 32, 58],
-            [6, 34, 62],
-            [6, 26, 46, 66],
-            [6, 26, 48, 70]
+            [6, 28, 50]
           ];
 
           var GF_EXP = new Array(512);
           var GF_LOG = new Array(256);
-          (function initGF() {
+          (function () {
             var x = 1;
             for (var i = 0; i < 255; i++) {
               GF_EXP[i] = x;
@@ -1225,11 +1118,10 @@
             return GF_EXP[GF_LOG[a] + GF_LOG[b]];
           }
 
-          function rsGeneratorPoly(degree) {
+          function rsGenPoly(deg) {
             var poly = [1];
-            for (var i = 0; i < degree; i++) {
-              var next = new Array(poly.length + 1);
-              for (var k = 0; k < next.length; k++) next[k] = 0;
+            for (var i = 0; i < deg; i++) {
+              var next = new Array(poly.length + 1).fill(0);
               var root = GF_EXP[i];
               for (var j = 0; j < poly.length; j++) {
                 next[j] ^= poly[j];
@@ -1240,12 +1132,11 @@
             return poly;
           }
 
-          function rsComputeRemainder(data, ecCount) {
-            var gen = rsGeneratorPoly(ecCount);
-            var res = new Array(ecCount);
-            for (var i = 0; i < ecCount; i++) res[i] = 0;
-            for (var d = 0; d < data.length; d++) {
-              var factor = data[d] ^ res[0];
+          function rsRemainder(data, ecCount) {
+            var gen = rsGenPoly(ecCount);
+            var res = new Array(ecCount).fill(0);
+            for (var i = 0; i < data.length; i++) {
+              var factor = data[i] ^ res[0];
               res.shift();
               res.push(0);
               for (var g = 0; g < ecCount; g++) {
@@ -1255,55 +1146,51 @@
             return res;
           }
 
-          function getBytes(str) {
+          function utf8Bytes(str) {
             if (typeof TextEncoder !== 'undefined') {
               return Array.prototype.slice.call(new TextEncoder().encode(str));
             }
-            var encoded = unescape(encodeURIComponent(str));
-            var arr = [];
-            for (var i = 0; i < encoded.length; i++) arr.push(encoded.charCodeAt(i));
-            return arr;
+            var enc = unescape(encodeURIComponent(str));
+            var out = [];
+            for (var i = 0; i < enc.length; i++) out.push(enc.charCodeAt(i));
+            return out;
           }
 
-          function calcFormatBits(mask) {
+          function formatBits(mask) {
             // EC Level M = 0b00
             var data = (0 << 3) | mask;
             var rem = data << 10;
             for (var i = 4; i >= 0; i--) {
-              if (rem & (1 << (i + 10))) {
-                rem ^= 0x537 << i;
-              }
+              if (rem & (1 << (i + 10))) rem ^= 0x537 << i;
             }
             return ((data << 10) | rem) ^ 0x5412;
           }
 
-          function calcVersionBits(version) {
+          function versionBits(version) {
             var rem = version << 12;
             for (var i = 5; i >= 0; i--) {
-              if (rem & (1 << (i + 12))) {
-                rem ^= 0x1f25 << i;
-              }
+              if (rem & (1 << (i + 12))) rem ^= 0x1f25 << i;
             }
             return (version << 12) | rem;
           }
 
           function encodeMatrix(text) {
-            var bytes = getBytes(String(text));
+            var bytes = utf8Bytes(String(text));
             var version = -1;
-            for (var v = 1; v < EC_M_TABLE.length; v++) {
-              var entry = EC_M_TABLE[v];
-              var dataCapBytes = entry[2] * entry[3] + entry[4] * entry[5];
+            for (var v = 1; v < EC_M.length; v++) {
+              var row = EC_M[v];
+              var capBytes = row[2] * row[3] + row[4] * row[5];
               var countBits = v <= 9 ? 8 : 16;
-              if (4 + countBits + bytes.length * 8 <= dataCapBytes * 8) {
+              if (4 + countBits + bytes.length * 8 <= capBytes * 8) {
                 version = v;
                 break;
               }
             }
             if (version === -1) {
-              throw new Error('URL exceeds QR capacity');
+              throw new Error('URL exceeds version 10 capacity');
             }
 
-            var spec = EC_M_TABLE[version];
+            var spec = EC_M[version];
             var ecPerBlock = spec[1];
             var g1Count = spec[2];
             var g1DataLen = spec[3];
@@ -1318,61 +1205,55 @@
               }
             }
 
-            // Byte mode 0100
-            pushBits(4, 4);
+            pushBits(4, 4); // Byte mode
             pushBits(bytes.length, version <= 9 ? 8 : 16);
             for (var i = 0; i < bytes.length; i++) {
               pushBits(bytes[i], 8);
             }
 
             var maxBits = totalDataBytes * 8;
-            var termLen = Math.min(4, maxBits - bits.length);
-            pushBits(0, termLen);
+            pushBits(0, Math.min(4, maxBits - bits.length));
             while (bits.length % 8 !== 0) bits.push(0);
 
-            var dataCodewords = [];
-            for (var idx = 0; idx < bits.length; idx += 8) {
-              var byteVal = 0;
-              for (var bit = 0; bit < 8; bit++) {
-                byteVal = (byteVal << 1) | bits[idx + bit];
-              }
-              dataCodewords.push(byteVal);
+            var dataCW = [];
+            for (var p = 0; p < bits.length; p += 8) {
+              var val = 0;
+              for (var q = 0; q < 8; q++) val = (val << 1) | bits[p + q];
+              dataCW.push(val);
             }
 
-            var padToggle = true;
-            while (dataCodewords.length < totalDataBytes) {
-              dataCodewords.push(padToggle ? 0xec : 0x11);
-              padToggle = !padToggle;
+            var padEven = true;
+            while (dataCW.length < totalDataBytes) {
+              dataCW.push(padEven ? 0xec : 0x11);
+              padEven = !padEven;
             }
 
             var blocks = [];
             var ecBlocks = [];
             var offset = 0;
             for (var b1 = 0; b1 < g1Count; b1++) {
-              var blk1 = dataCodewords.slice(offset, offset + g1DataLen);
+              var blk1 = dataCW.slice(offset, offset + g1DataLen);
               offset += g1DataLen;
               blocks.push(blk1);
-              ecBlocks.push(rsComputeRemainder(blk1, ecPerBlock));
+              ecBlocks.push(rsRemainder(blk1, ecPerBlock));
             }
             for (var b2 = 0; b2 < g2Count; b2++) {
-              var blk2 = dataCodewords.slice(offset, offset + g2DataLen);
+              var blk2 = dataCW.slice(offset, offset + g2DataLen);
               offset += g2DataLen;
               blocks.push(blk2);
-              ecBlocks.push(rsComputeRemainder(blk2, ecPerBlock));
+              ecBlocks.push(rsRemainder(blk2, ecPerBlock));
             }
 
-            var finalCodewords = [];
-            var maxDataLen = Math.max(g1DataLen, g2DataLen);
-            for (var col = 0; col < maxDataLen; col++) {
-              for (var blkIdx = 0; blkIdx < blocks.length; blkIdx++) {
-                if (col < blocks[blkIdx].length) {
-                  finalCodewords.push(blocks[blkIdx][col]);
-                }
+            var interleaved = [];
+            var maxLen = Math.max(g1DataLen, g2DataLen);
+            for (var col = 0; col < maxLen; col++) {
+              for (var bi = 0; bi < blocks.length; bi++) {
+                if (col < blocks[bi].length) interleaved.push(blocks[bi][col]);
               }
             }
-            for (var ecCol = 0; ecCol < ecPerBlock; ecCol++) {
-              for (var ecIdx = 0; ecIdx < ecBlocks.length; ecIdx++) {
-                finalCodewords.push(ecBlocks[ecIdx][ecCol]);
+            for (var ec = 0; ec < ecPerBlock; ec++) {
+              for (var ei = 0; ei < ecBlocks.length; ei++) {
+                interleaved.push(ecBlocks[ei][ec]);
               }
             }
 
@@ -1384,56 +1265,51 @@
               isFunc.push(new Array(size).fill(false));
             }
 
-            function setFunc(r, c, val) {
-              modules[r][c] = val ? 1 : 0;
-              isFunc[r][c] = true;
+            function setFunc(rr, cc, dark) {
+              modules[rr][cc] = dark ? 1 : 0;
+              isFunc[rr][cc] = true;
             }
 
-            function drawFinder(top, left) {
+            function placeFinder(top, left) {
               for (var dr = -1; dr <= 7; dr++) {
                 for (var dc = -1; dc <= 7; dc++) {
                   var rr = top + dr;
                   var cc = left + dc;
                   if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-                  var inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
-                  var onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
-                  var inCenter = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
-                  setFunc(rr, cc, inOuter && (onBorder || inCenter));
+                  var in7 = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+                  var ring = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+                  var center = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+                  setFunc(rr, cc, in7 && (ring || center));
                 }
               }
             }
 
-            drawFinder(0, 0);
-            drawFinder(0, size - 7);
-            drawFinder(size - 7, 0);
+            placeFinder(0, 0);
+            placeFinder(0, size - 7);
+            placeFinder(size - 7, 0);
 
-            // Alignment patterns
-            var alignPos = ALIGNMENT_TABLE[version];
-            for (var ai = 0; ai < alignPos.length; ai++) {
-              for (var aj = 0; aj < alignPos.length; aj++) {
-                var ar = alignPos[ai];
-                var ac = alignPos[aj];
+            var alignCoords = ALIGN[version];
+            for (var ai = 0; ai < alignCoords.length; ai++) {
+              for (var aj = 0; aj < alignCoords.length; aj++) {
+                var ar = alignCoords[ai];
+                var ac = alignCoords[aj];
                 if (isFunc[ar][ac]) continue;
                 for (var dr = -2; dr <= 2; dr++) {
                   for (var dc = -2; dc <= 2; dc++) {
-                    var dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
-                    setFunc(ar + dr, ac + dc, dark);
+                    setFunc(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
                   }
                 }
               }
             }
 
-            // Timing patterns
             for (var t = 8; t < size - 8; t++) {
-              var darkTiming = t % 2 === 0;
-              if (!isFunc[6][t]) setFunc(6, t, darkTiming);
-              if (!isFunc[t][6]) setFunc(t, 6, darkTiming);
+              var darkT = t % 2 === 0;
+              if (!isFunc[6][t]) setFunc(6, t, darkT);
+              if (!isFunc[t][6]) setFunc(t, 6, darkT);
             }
 
-            // Dark module
             setFunc(size - 8, 8, true);
 
-            // Reserve format info
             for (var f = 0; f <= 8; f++) {
               if (!isFunc[8][f]) setFunc(8, f, false);
               if (!isFunc[f][8]) setFunc(f, 8, false);
@@ -1443,43 +1319,41 @@
               if (f2 < 7 && !isFunc[size - 1 - f2][8]) setFunc(size - 1 - f2, 8, false);
             }
 
-            // Version info for >= 7
             if (version >= 7) {
-              var vBits = calcVersionBits(version);
+              var vBits = versionBits(version);
               for (var k = 0; k < 18; k++) {
                 var bit = (vBits >> k) & 1;
-                var row = Math.floor(k / 3);
-                var colOffset = k % 3;
-                setFunc(row, size - 11 + colOffset, bit);
-                setFunc(size - 11 + colOffset, row, bit);
+                var vr = Math.floor(k / 3);
+                var vc = k % 3;
+                setFunc(vr, size - 11 + vc, bit);
+                setFunc(size - 11 + vc, vr, bit);
               }
             }
 
-            // Place data bits in zigzag
-            var allBits = [];
-            for (var w = 0; w < finalCodewords.length; w++) {
+            var dataBits = [];
+            for (var w = 0; w < interleaved.length; w++) {
               for (var b = 7; b >= 0; b--) {
-                allBits.push((finalCodewords[w] >> b) & 1);
+                dataBits.push((interleaved[w] >> b) & 1);
               }
             }
 
-            var bitPos = 0;
-            var upward = true;
+            var bitIdx = 0;
+            var up = true;
             for (var right = size - 1; right >= 1; right -= 2) {
               if (right === 6) right = 5;
               for (var step = 0; step < size; step++) {
-                var rowIdx = upward ? size - 1 - step : step;
+                var rowIdx = up ? size - 1 - step : step;
                 for (var sub = 0; sub < 2; sub++) {
                   var colIdx = right - sub;
                   if (!isFunc[rowIdx][colIdx]) {
-                    modules[rowIdx][colIdx] = bitPos < allBits.length ? allBits[bitPos++] : 0;
+                    modules[rowIdx][colIdx] = bitIdx < dataBits.length ? dataBits[bitIdx++] : 0;
                   }
                 }
               }
-              upward = !upward;
+              up = !up;
             }
 
-            function maskCond(mask, r, c) {
+            function maskBit(mask, r, c) {
               switch (mask) {
                 case 0: return (r + c) % 2 === 0;
                 case 1: return r % 2 === 0;
@@ -1493,8 +1367,8 @@
               }
             }
 
-            function applyFormat(mat, mask) {
-              var fmt = calcFormatBits(mask);
+            function writeFormat(mat, mask) {
+              var fmt = formatBits(mask);
               for (var k = 0; k <= 5; k++) mat[k][8] = (fmt >> k) & 1;
               mat[7][8] = (fmt >> 6) & 1;
               mat[8][8] = (fmt >> 7) & 1;
@@ -1504,17 +1378,15 @@
               for (var k4 = 8; k4 <= 14; k4++) mat[size - 15 + k4][8] = (fmt >> k4) & 1;
             }
 
-            function penaltyScore(mat) {
+            function penalty(mat) {
               var pen = 0;
               var r, c, runColor, runLen;
-              // Rule 1: horizontal & vertical runs >= 5
               for (r = 0; r < size; r++) {
                 runColor = mat[r][0];
                 runLen = 1;
                 for (c = 1; c < size; c++) {
-                  if (mat[r][c] === runColor) {
-                    runLen++;
-                  } else {
+                  if (mat[r][c] === runColor) runLen++;
+                  else {
                     if (runLen >= 5) pen += 3 + (runLen - 5);
                     runColor = mat[r][c];
                     runLen = 1;
@@ -1526,9 +1398,8 @@
                 runColor = mat[0][c];
                 runLen = 1;
                 for (r = 1; r < size; r++) {
-                  if (mat[r][c] === runColor) {
-                    runLen++;
-                  } else {
+                  if (mat[r][c] === runColor) runLen++;
+                  else {
                     if (runLen >= 5) pen += 3 + (runLen - 5);
                     runColor = mat[r][c];
                     runLen = 1;
@@ -1536,16 +1407,12 @@
                 }
                 if (runLen >= 5) pen += 3 + (runLen - 5);
               }
-              // Rule 2: 2x2 blocks
               for (r = 0; r < size - 1; r++) {
                 for (c = 0; c < size - 1; c++) {
                   var v = mat[r][c];
-                  if (v === mat[r][c + 1] && v === mat[r + 1][c] && v === mat[r + 1][c + 1]) {
-                    pen += 3;
-                  }
+                  if (v === mat[r][c + 1] && v === mat[r + 1][c] && v === mat[r + 1][c + 1]) pen += 3;
                 }
               }
-              // Rule 3: finder-like 1:1:3:1:1 patterns with 4 light modules
               var p1 = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0];
               var p2 = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
               for (r = 0; r < size; r++) {
@@ -1561,12 +1428,11 @@
                   if (m3 || m4) pen += 40;
                 }
               }
-              // Rule 4: dark ratio
-              var darkCount = 0;
+              var dark = 0;
               for (r = 0; r < size; r++) {
-                for (c = 0; c < size; c++) darkCount += mat[r][c];
+                for (c = 0; c < size; c++) dark += mat[r][c];
               }
-              var pct = (darkCount * 100) / (size * size);
+              var pct = (dark * 100) / (size * size);
               var prev5 = Math.floor(pct / 5) * 5;
               var next5 = prev5 + 5;
               pen += Math.min(Math.abs(prev5 - 50) / 5, Math.abs(next5 - 50) / 5) * 10;
@@ -1574,217 +1440,68 @@
             }
 
             var bestMask = 0;
-            var bestPenalty = Infinity;
+            var bestScore = Infinity;
             var bestMatrix = null;
-
-            for (var mask = 0; mask < 8; mask++) {
+            for (var m = 0; m < 8; m++) {
               var cand = [];
               for (var mr = 0; mr < size; mr++) {
-                var rowArr = [];
+                var rowOut = [];
                 for (var mc = 0; mc < size; mc++) {
-                  var val = modules[mr][mc];
-                  if (!isFunc[mr][mc] && maskCond(mask, mr, mc)) {
-                    val ^= 1;
-                  }
-                  rowArr.push(val);
+                  var mod = modules[mr][mc];
+                  if (!isFunc[mr][mc] && maskBit(m, mr, mc)) mod ^= 1;
+                  rowOut.push(mod);
                 }
-                cand.push(rowArr);
+                cand.push(rowOut);
               }
-              applyFormat(cand, mask);
-              var score = penaltyScore(cand);
-              if (score < bestPenalty) {
-                bestPenalty = score;
-                bestMask = mask;
+              writeFormat(cand, m);
+              var sc = penalty(cand);
+              if (sc < bestScore) {
+                bestScore = sc;
+                bestMask = m;
                 bestMatrix = cand;
               }
             }
 
-            return {
-              version: version,
-              mask: bestMask,
-              size: size,
-              matrix: bestMatrix
-            };
+            return { version: version, mask: bestMask, size: size, matrix: bestMatrix };
           }
 
-          function renderSvg(container, text) {
-            if (!container) return;
-            while (container.firstChild) {
-              container.removeChild(container.firstChild);
-            }
+          function renderToCanvas(canvas, text) {
             var qr = encodeMatrix(text);
             var quiet = 4;
-            var dim = qr.size + quiet * 2;
-            var svgNS = 'http://www.w3.org/2000/svg';
-            var svg = document.createElementNS(svgNS, 'svg');
-            svg.setAttribute('viewBox', '0 0 ' + dim + ' ' + dim);
-            svg.setAttribute('shape-rendering', 'crispEdges');
-            svg.setAttribute('aria-hidden', 'true');
+            var totalMods = qr.size + quiet * 2;
+            var scale = Math.max(2, Math.floor(176 / totalMods));
+            var pxSize = totalMods * scale;
+            canvas.width = pxSize;
+            canvas.height = pxSize;
 
-            var bg = document.createElementNS(svgNS, 'rect');
-            bg.setAttribute('x', '0');
-            bg.setAttribute('y', '0');
-            bg.setAttribute('width', String(dim));
-            bg.setAttribute('height', String(dim));
-            bg.setAttribute('fill', '#ffffff');
-            svg.appendChild(bg);
+            var ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('Canvas 2D context unavailable');
 
-            var pathData = '';
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, pxSize, pxSize);
+
+            ctx.fillStyle = '#1d1f24';
             for (var r = 0; r < qr.size; r++) {
               for (var c = 0; c < qr.size; c++) {
                 if (qr.matrix[r][c] === 1) {
-                  pathData += 'M' + (c + quiet) + ',' + (r + quiet) + 'h1v1h-1z';
+                  ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
                 }
               }
             }
-            var path = document.createElementNS(svgNS, 'path');
-            path.setAttribute('d', pathData);
-            path.setAttribute('fill', '#0f172a');
-            svg.appendChild(path);
-
-            container.appendChild(svg);
           }
 
           return {
             encodeMatrix: encodeMatrix,
-            renderSvg: renderSvg,
-            calcFormatBits: calcFormatBits,
-            calcVersionBits: calcVersionBits
+            renderToCanvas: renderToCanvas,
+            formatBits: formatBits,
+            versionBits: versionBits
           };
         })();
 
         /* ===================================================================
-           SECTION 4: RELAY (BroadcastChannel + ntfy.sh SSE/POST + Dedupe)
+           CLIPBOARD & FEEDBACK HELPERS
            =================================================================== */
-        function createRelay(options) {
-          var roomId = options.roomId;
-          var role = options.role; // 'pc' or 'phone'
-          var onMessage = options.onMessage;
-          var publishTopic = role === 'pc'
-            ? CONFIG.TOPIC_PREFIX + roomId
-            : CONFIG.TOPIC_PREFIX + roomId + '-pc';
-          var subscribeTopic = role === 'pc'
-            ? CONFIG.TOPIC_PREFIX + roomId + '-pc'
-            : CONFIG.TOPIC_PREFIX + roomId;
-
-          var seenIds = new Set();
-          var bc = null;
-          var es = null;
-          var closed = false;
-
-          function handleIncoming(msg) {
-            if (closed || !msg || typeof msg !== 'object') return;
-            if (!msg.id || typeof msg.id !== 'string') return;
-            if (seenIds.has(msg.id)) return;
-            seenIds.add(msg.id);
-            if (seenIds.size > 500) {
-              var first = seenIds.values().next().value;
-              if (first) seenIds.delete(first);
-            }
-            try {
-              onMessage(msg);
-            } catch (e) {}
-          }
-
-          try {
-            if (typeof BroadcastChannel !== 'undefined') {
-              bc = new BroadcastChannel(CONFIG.TOPIC_PREFIX + roomId);
-              bc.onmessage = function (ev) {
-                try {
-                  var data = ev && ev.data;
-                  if (!data || data.target !== role) return;
-                  handleIncoming(data.payload);
-                } catch (e) {}
-              };
-            }
-          } catch (e) {}
-
-          try {
-            if (typeof EventSource !== 'undefined') {
-              var sseUrl = CONFIG.NTFY_BASE_URL + '/' + encodeURIComponent(subscribeTopic) + '/sse';
-              es = new EventSource(sseUrl);
-              es.onmessage = function (event) {
-                try {
-                  var outer = JSON.parse(event.data);
-                  if (!outer || outer.event !== 'message' || typeof outer.message !== 'string') {
-                    return;
-                  }
-                  var inner = JSON.parse(outer.message);
-                  handleIncoming(inner);
-                } catch (e) {}
-              };
-              es.onerror = function () {
-                // EventSource handles automatic reconnect silently
-              };
-            }
-          } catch (e) {}
-
-          function send(payload) {
-            var msg = Object.assign({}, payload, {
-              id: payload.id || generateRandomId(18),
-              ts: payload.ts || Date.now()
-            });
-
-            var bcDelivered = false;
-            try {
-              if (bc) {
-                bc.postMessage({
-                  target: role === 'pc' ? 'phone' : 'pc',
-                  payload: msg
-                });
-                bcDelivered = true;
-              }
-            } catch (e) {}
-
-            var url = CONFIG.NTFY_BASE_URL + '/' + encodeURIComponent(publishTopic);
-            try {
-              if (typeof fetch === 'function') {
-                return fetch(url, {
-                  method: 'POST',
-                  body: JSON.stringify(msg)
-                }).then(function (res) {
-                  if (!res.ok) {
-                    throw new Error('Relay returned status ' + res.status);
-                  }
-                  return { ok: true, id: msg.id };
-                }).catch(function (err) {
-                  if (bcDelivered) {
-                    return { ok: true, id: msg.id, localOnly: true };
-                  }
-                  throw err;
-                });
-              }
-            } catch (e) {
-              if (bcDelivered) {
-                return Promise.resolve({ ok: true, id: msg.id, localOnly: true });
-              }
-              return Promise.reject(e);
-            }
-
-            if (bcDelivered) {
-              return Promise.resolve({ ok: true, id: msg.id, localOnly: true });
-            }
-            return Promise.reject(new Error('Network transport unavailable'));
-          }
-
-          function close() {
-            closed = true;
-            try { if (bc) bc.close(); } catch (e) {}
-            try { if (es) es.close(); } catch (e) {}
-          }
-
-          return {
-            send: send,
-            close: close,
-            publishTopic: publishTopic,
-            subscribeTopic: subscribeTopic
-          };
-        }
-
-        /* ===================================================================
-           SECTION 5: CLIPBOARD & ANIMATION HELPERS
-           =================================================================== */
-        function copyTextToClipboard(text) {
+        function copyToClipboard(text) {
           var value = String(text || '');
           try {
             if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -1809,23 +1526,23 @@
             document.body.appendChild(ta);
             ta.focus();
             ta.select();
-            var ok = false;
+            var copied = false;
             try {
-              ok = document.execCommand('copy');
+              copied = document.execCommand('copy');
             } catch (err) {
-              ok = false;
+              copied = false;
             }
             document.body.removeChild(ta);
-            return ok;
+            return copied;
           } catch (e) {
             return false;
           }
         }
 
-        function showFeedback(el, message, kind) {
+        function showFeedback(el, text, kind) {
           if (!el) return;
-          el.textContent = message;
-          el.className = 'form-feedback ' + (kind === 'success' ? 'success' : 'error');
+          el.textContent = text;
+          el.className = 'feedback ' + (kind === 'success' ? 'success' : 'error');
           el.hidden = false;
         }
 
@@ -1835,273 +1552,93 @@
           el.hidden = true;
         }
 
-        function hideWithFade(el, callback) {
-          if (!el || el.hidden) {
-            if (callback) callback();
-            return;
-          }
-          var reduced = false;
-          try {
-            reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          } catch (e) {}
-
-          if (reduced) {
-            el.hidden = true;
-            if (callback) callback();
-            return;
-          }
-
-          el.classList.add('anim-fade-out');
-          var done = false;
-          function finish() {
-            if (done) return;
-            done = true;
-            el.classList.remove('anim-fade-out');
-            el.hidden = true;
-            if (callback) callback();
-          }
-          el.addEventListener('animationend', finish, { once: true });
-          setTimeout(finish, 240);
-        }
-
         /* ===================================================================
-           SECTION 6: SPEECH (WEB SPEECH API)
+           SECTION 6: PC UI
            =================================================================== */
-        function createSpeechController(options) {
-          var SpeechRec = null;
-          try {
-            SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-          } catch (e) {
-            SpeechRec = null;
-          }
-
-          var recognition = null;
-          var listening = false;
-          var manualStop = false;
-
-          function isSupported() {
-            return typeof SpeechRec === 'function';
-          }
-
-          function start() {
-            if (!isSupported()) {
-              options.onUnsupported();
-              return false;
-            }
-            if (listening) return true;
-            try {
-              recognition = new SpeechRec();
-              recognition.lang = 'en-US';
-              recognition.continuous = true;
-              recognition.interimResults = true;
-              manualStop = false;
-
-              recognition.onresult = function (event) {
-                try {
-                  var finalChunk = '';
-                  var interimChunk = '';
-                  for (var i = event.resultIndex; i < event.results.length; i++) {
-                    var res = event.results[i];
-                    var transcript = res[0] && res[0].transcript ? res[0].transcript : '';
-                    if (res.isFinal) {
-                      finalChunk += transcript;
-                    } else {
-                      interimChunk += transcript;
-                    }
-                  }
-                  if (finalChunk) {
-                    options.onFinal(finalChunk);
-                  }
-                  options.onInterim(interimChunk);
-                } catch (e) {}
-              };
-
-              recognition.onerror = function (event) {
-                var errCode = event && event.error ? event.error : 'unknown';
-                if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
-                  manualStop = true;
-                  stop();
-                  options.onError('Microphone permission was denied. You can still type your text above.');
-                } else if (errCode === 'no-speech') {
-                  // Ignore brief silence
-                } else if (errCode !== 'aborted') {
-                  options.onError('Voice dictation encountered an issue (' + errCode + '). You can keep typing.');
-                }
-              };
-
-              recognition.onend = function () {
-                options.onInterim('');
-                if (listening && !manualStop) {
-                  try {
-                    recognition.start();
-                    return;
-                  } catch (e) {}
-                }
-                listening = false;
-                options.onStateChange(false);
-              };
-
-              recognition.start();
-              listening = true;
-              options.onStateChange(true);
-              return true;
-            } catch (e) {
-              listening = false;
-              options.onStateChange(false);
-              options.onError('Could not start voice dictation. Please type your text instead.');
-              return false;
-            }
-          }
-
-          function stop() {
-            manualStop = true;
-            listening = false;
-            try {
-              if (recognition) recognition.stop();
-            } catch (e) {}
-            options.onInterim('');
-            options.onStateChange(false);
-          }
-
-          function toggle() {
-            if (listening) {
-              stop();
-            } else {
-              start();
-            }
-          }
-
-          return {
-            isSupported: isSupported,
-            start: start,
-            stop: stop,
-            toggle: toggle,
-            isListening: function () { return listening; }
-          };
-        }
-
-        /* ===================================================================
-           SECTION 7: PC UI
-           =================================================================== */
-        function initPcController() {
-          var pcView = document.getElementById('pc-view');
-          var authSection = document.getElementById('pc-auth-section');
-          var workspaceSection = document.getElementById('pc-workspace-section');
+        function initPcUI() {
+          var pcModeEl = document.getElementById('pc-mode');
+          var storageErrEl = document.getElementById('pc-storage-error');
+          var authScreen = document.getElementById('pc-auth-screen');
+          var dashboardEl = document.getElementById('pc-dashboard');
 
           var signinForm = document.getElementById('pc-signin-form');
           var signinEmail = document.getElementById('pc-signin-email');
           var signinUsername = document.getElementById('pc-signin-username');
-          var signinMsg = document.getElementById('pc-signin-msg');
+          var signinFeedback = document.getElementById('pc-signin-feedback');
 
-          var showSignupBtn = document.getElementById('pc-show-signup-btn');
-          var signupCard = document.getElementById('pc-signup-card');
           var signupForm = document.getElementById('pc-signup-form');
           var signupEmail = document.getElementById('pc-signup-email');
           var signupUsername = document.getElementById('pc-signup-username');
-          var signupMsg = document.getElementById('pc-signup-msg');
+          var signupFeedback = document.getElementById('pc-signup-feedback');
 
-          var activeUsernameEl = document.getElementById('pc-active-username');
-          var statusPill = document.getElementById('pc-status-pill');
-          var statusText = document.getElementById('pc-status-text');
+          var statusTextEl = document.getElementById('pc-status-text');
+          var signedInUserEl = document.getElementById('pc-signed-in-user');
           var signoutBtn = document.getElementById('pc-signout-btn');
 
-          var msgCountEl = document.getElementById('pc-msg-count');
+          var clearBtn = document.getElementById('pc-clear-btn');
           var emptyStateEl = document.getElementById('pc-empty-state');
-          var messagesListEl = document.getElementById('pc-messages-list');
+          var receivedListEl = document.getElementById('pc-received-list');
 
-          var qrContainer = document.getElementById('pc-qr-container');
-          var phoneLinkInput = document.getElementById('pc-phone-link');
+          var qrWrapEl = document.getElementById('pc-qr-wrap');
+          var qrCanvasEl = document.getElementById('pc-qr-canvas');
+          var qrFeedbackEl = document.getElementById('pc-qr-feedback');
+          var phoneLinkInput = document.getElementById('pc-phone-link-input');
           var copyLinkBtn = document.getElementById('pc-copy-link-btn');
           var shareLinkBtn = document.getElementById('pc-share-link-btn');
           var linkFeedbackEl = document.getElementById('pc-link-feedback');
 
-          var activeAccount = null;
-          var relay = null;
-          var messages = [];
-          var lastPhoneSeenAt = 0;
-          var statusTimer = null;
+          var receivedItems = [];
+          var currentEventSource = null;
 
-          pcView.hidden = false;
+          pcModeEl.hidden = false;
 
-          function setConnectionState(connected) {
-            if (connected) {
-              statusPill.classList.add('connected');
-              statusText.textContent = 'Phone connected';
-            } else {
-              statusPill.classList.remove('connected');
-              statusText.textContent = 'Waiting for phone';
+          function closeRelay() {
+            if (currentEventSource) {
+              try {
+                currentEventSource.close();
+              } catch (e) {}
+              currentEventSource = null;
             }
           }
 
-          function loadMessagesForRoom(roomId) {
-            try {
-              var raw = window.localStorage.getItem(CONFIG.MESSAGES_PREFIX + roomId);
-              if (!raw) return [];
-              var parsed = JSON.parse(raw);
-              return Array.isArray(parsed) ? parsed : [];
-            } catch (e) {
-              return [];
-            }
+          function buildPhoneUrl(room) {
+            return window.location.origin + window.location.pathname + '?room=' + encodeURIComponent(room) + '&phone=1';
           }
 
-          function saveMessagesForRoom(roomId, list) {
-            try {
-              window.localStorage.setItem(CONFIG.MESSAGES_PREFIX + roomId, JSON.stringify(list));
-            } catch (e) {}
-          }
-
-          function formatTime(ts) {
-            try {
-              return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            } catch (e) {
-              return '';
+          function renderReceivedList(animateNewest) {
+            while (receivedListEl.firstChild) {
+              receivedListEl.removeChild(receivedListEl.firstChild);
             }
-          }
 
-          function renderMessages(animateTop) {
-            while (messagesListEl.firstChild) {
-              messagesListEl.removeChild(messagesListEl.firstChild);
-            }
-            var count = messages.length;
-            msgCountEl.textContent = count === 1 ? '1 item' : count + ' items';
-
-            if (count === 0) {
+            if (receivedItems.length === 0) {
               emptyStateEl.hidden = false;
-              messagesListEl.hidden = true;
+              receivedListEl.hidden = true;
               return;
             }
 
             emptyStateEl.hidden = true;
-            messagesListEl.hidden = false;
+            receivedListEl.hidden = false;
 
-            for (var i = 0; i < count; i++) {
-              (function (item, isFirst) {
+            for (var i = 0; i < receivedItems.length; i++) {
+              (function (entry, idx) {
                 var li = document.createElement('li');
-                li.className = 'message-item' + (animateTop && isFirst ? ' anim-item-in' : '');
+                li.className = 'received-item' + (animateNewest && idx === 0 ? ' item-enter' : '');
 
-                var textP = document.createElement('p');
-                textP.className = 'message-text';
-                textP.textContent = item.text;
-                li.appendChild(textP);
-
-                var footer = document.createElement('div');
-                footer.className = 'message-footer';
-
-                var timeSpan = document.createElement('span');
-                timeSpan.className = 'message-time';
-                timeSpan.textContent = formatTime(item.ts);
-                footer.appendChild(timeSpan);
+                var p = document.createElement('p');
+                p.className = 'received-text';
+                p.textContent = entry.text;
+                li.appendChild(p);
 
                 var actions = document.createElement('div');
-                actions.className = 'message-actions';
+                actions.className = 'received-actions';
 
                 var copyBtn = document.createElement('button');
                 copyBtn.type = 'button';
                 copyBtn.className = 'btn btn-secondary btn-sm';
                 copyBtn.textContent = 'Copy';
-                copyBtn.setAttribute('aria-label', 'Copy message from ' + formatTime(item.ts));
+                copyBtn.setAttribute('aria-label', 'Copy received text ' + (idx + 1));
                 copyBtn.addEventListener('click', function () {
-                  copyTextToClipboard(item.text).then(function (ok) {
+                  copyToClipboard(entry.text).then(function (ok) {
                     if (ok) {
                       copyBtn.textContent = 'Copied!';
                       setTimeout(function () {
@@ -2111,225 +1648,116 @@
                   });
                 });
 
-                var delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'btn btn-danger btn-sm';
-                delBtn.textContent = 'Delete';
-                delBtn.setAttribute('aria-label', 'Delete message from ' + formatTime(item.ts));
-                delBtn.addEventListener('click', function () {
-                  messages = messages.filter(function (m) { return m.id !== item.id; });
-                  if (activeAccount) saveMessagesForRoom(activeAccount.roomId, messages);
-                  renderMessages(false);
+                var deleteBtn = document.createElement('button');
+                deleteBtn.type = 'button';
+                deleteBtn.className = 'btn btn-danger-outline btn-sm';
+                deleteBtn.textContent = 'Delete';
+                deleteBtn.setAttribute('aria-label', 'Delete received text ' + (idx + 1));
+                deleteBtn.addEventListener('click', function () {
+                  receivedItems = receivedItems.filter(function (item) {
+                    return item.key !== entry.key;
+                  });
+                  renderReceivedList(false);
                 });
 
                 actions.appendChild(copyBtn);
-                actions.appendChild(delBtn);
-                footer.appendChild(actions);
-                li.appendChild(footer);
-                messagesListEl.appendChild(li);
-              })(messages[i], i === 0);
+                actions.appendChild(deleteBtn);
+                li.appendChild(actions);
+                receivedListEl.appendChild(li);
+              })(receivedItems[i], i);
             }
           }
 
-          function buildPhoneUrl(roomId) {
-            var base = window.location.origin + window.location.pathname;
-            return base + '?phone=1&room=' + encodeURIComponent(roomId);
-          }
+          function openDashboard(account) {
+            closeRelay();
+            authScreen.hidden = true;
+            dashboardEl.hidden = false;
 
-          function handleRelayMessage(msg) {
-            if (!activeAccount) return;
+            signedInUserEl.textContent = account.username;
+            statusTextEl.textContent = 'Waiting for phone';
+            receivedItems = [];
+            renderReceivedList(false);
 
-            if (msg.type === 'ping' || msg.type === 'text' || msg.type === 'auth_signin' || msg.type === 'auth_signup') {
-              lastPhoneSeenAt = Date.now();
-              if (msg.type === 'ping' || msg.type === 'text') {
-                setConnectionState(true);
-                if (relay) {
-                  relay.send({ type: 'pong', roomId: activeAccount.roomId }).catch(function () {});
-                }
-              }
-            }
+            var phoneUrl = buildPhoneUrl(account.room);
+            phoneLinkInput.value = phoneUrl;
+            clearFeedback(qrFeedbackEl);
+            clearFeedback(linkFeedbackEl);
 
-            if (msg.type === 'bye') {
-              lastPhoneSeenAt = 0;
-              setConnectionState(false);
-              return;
-            }
-
-            if (msg.type === 'auth_signin') {
-              var resIn = signInAccountRecord(msg.email, msg.username, {
-                requireRoomId: activeAccount.roomId
-              });
-              if (resIn.ok) {
-                lastPhoneSeenAt = Date.now();
-                setConnectionState(true);
-              }
-              if (relay) {
-                relay.send({
-                  type: 'auth_result',
-                  requestId: msg.id,
-                  ok: resIn.ok,
-                  error: resIn.error || '',
-                  account: resIn.ok ? resIn.account : null
-                }).catch(function () {});
-              }
-              return;
-            }
-
-            if (msg.type === 'auth_signup') {
-              var resUp = createAccountRecord(msg.email, msg.username, activeAccount.roomId);
-              if (resUp.ok) {
-                lastPhoneSeenAt = Date.now();
-                setConnectionState(true);
-              }
-              if (relay) {
-                relay.send({
-                  type: 'auth_result',
-                  requestId: msg.id,
-                  ok: resUp.ok,
-                  error: resUp.error || '',
-                  account: resUp.ok ? resUp.account : null
-                }).catch(function () {});
-              }
-              return;
-            }
-
-            if (msg.type === 'text' && typeof msg.text === 'string') {
-              var exists = messages.some(function (m) { return m.id === msg.id; });
-              if (exists) return;
-              var entry = {
-                id: msg.id,
-                text: msg.text,
-                ts: msg.ts || Date.now(),
-                username: msg.username || ''
-              };
-              messages.unshift(entry);
-              saveMessagesForRoom(activeAccount.roomId, messages);
-              renderMessages(true);
-            }
-          }
-
-          function enterWorkspace(account, skipFade) {
-            activeAccount = account;
             try {
-              window.sessionStorage.setItem(CONFIG.PC_SESSION_KEY, JSON.stringify({
-                username: account.username,
-                roomId: account.roomId
-              }));
-            } catch (e) {}
+              QR.renderToCanvas(qrCanvasEl, phoneUrl);
+              qrWrapEl.hidden = false;
+            } catch (e) {
+              qrWrapEl.hidden = true;
+              showFeedback(qrFeedbackEl, 'QR code unavailable. Copy the link instead.', 'error');
+            }
 
-            function showWorkspace() {
-              activeUsernameEl.textContent = account.username;
-              setConnectionState(false);
-
-              messages = loadMessagesForRoom(account.roomId);
-              renderMessages(false);
-
-              var phoneUrl = buildPhoneUrl(account.roomId);
-              phoneLinkInput.value = phoneUrl;
-
-              try {
-                QR.renderSvg(qrContainer, phoneUrl);
-              } catch (e) {
-                qrContainer.textContent = 'QR unavailable';
-              }
-
-              if (relay) relay.close();
-              try {
-                relay = createRelay({
-                  roomId: account.roomId,
-                  role: 'pc',
-                  onMessage: handleRelayMessage
+            try {
+              currentEventSource = subscribeToRelay(account.room, function (text, id) {
+                receivedItems.unshift({
+                  key: id || (String(Date.now()) + '_' + Math.random()),
+                  text: text
                 });
-              } catch (e) {}
-
-              if (statusTimer) clearInterval(statusTimer);
-              statusTimer = setInterval(function () {
-                if (lastPhoneSeenAt > 0 && Date.now() - lastPhoneSeenAt > CONFIG.CONNECTION_TIMEOUT_MS) {
-                  setConnectionState(false);
-                }
-              }, 5000);
-
-              workspaceSection.hidden = false;
-            }
-
-            if (skipFade) {
-              authSection.hidden = true;
-              showWorkspace();
-            } else {
-              hideWithFade(authSection, showWorkspace);
-            }
+                statusTextEl.textContent = 'Text received';
+                renderReceivedList(true);
+              });
+            } catch (e) {}
           }
 
-          // 1) Attach auth & UI handlers immediately before optional features
-          showSignupBtn.addEventListener('click', function () {
-            var isOpen = !signupCard.hidden;
-            signupCard.hidden = isOpen;
-            showSignupBtn.setAttribute('aria-expanded', String(!isOpen));
-            if (!isOpen) {
-              signupEmail.focus();
-            }
-          });
+          function showAuthForms() {
+            closeRelay();
+            dashboardEl.hidden = true;
+            authScreen.hidden = false;
+            clearFeedback(signinFeedback);
+            clearFeedback(signupFeedback);
+            signinForm.reset();
+            signupForm.reset();
+          }
 
+          // Attach all handlers first so optional features can never block auth buttons
           signinForm.addEventListener('submit', function (ev) {
             ev.preventDefault();
-            clearFeedback(signinMsg);
-            var res = signInAccountRecord(signinEmail.value, signinUsername.value, {
-              rotateRoomForPc: true
-            });
+            clearFeedback(signinFeedback);
+            var res = signInAccount(signinEmail.value, signinUsername.value);
             if (!res.ok) {
-              showFeedback(signinMsg, res.error, 'error');
+              showFeedback(signinFeedback, res.error, 'error');
               return;
             }
-            showFeedback(signinMsg, 'Signed in! Opening workspace...', 'success');
-            enterWorkspace(res.account, false);
+            showFeedback(signinFeedback, 'Signed in!', 'success');
+            openDashboard(res.account);
           });
 
           signupForm.addEventListener('submit', function (ev) {
             ev.preventDefault();
-            clearFeedback(signupMsg);
-            var res = createAccountRecord(signupEmail.value, signupUsername.value);
+            clearFeedback(signupFeedback);
+            var res = createAccount(signupEmail.value, signupUsername.value);
             if (!res.ok) {
-              showFeedback(signupMsg, res.error, 'error');
+              showFeedback(signupFeedback, res.error, 'error');
               return;
             }
-            showFeedback(signupMsg, 'Account created! Opening workspace...', 'success');
-            enterWorkspace(res.account, false);
+            showFeedback(signupFeedback, 'Account created!', 'success');
+            openDashboard(res.account);
           });
 
           signoutBtn.addEventListener('click', function () {
-            if (relay) {
-              relay.close();
-              relay = null;
-            }
-            if (statusTimer) {
-              clearInterval(statusTimer);
-              statusTimer = null;
-            }
-            activeAccount = null;
-            lastPhoneSeenAt = 0;
-            try {
-              window.sessionStorage.removeItem(CONFIG.PC_SESSION_KEY);
-            } catch (e) {}
-            clearFeedback(signinMsg);
-            clearFeedback(signupMsg);
-            clearFeedback(linkFeedbackEl);
-            signinForm.reset();
-            signupForm.reset();
-            hideWithFade(workspaceSection, function () {
-              authSection.hidden = false;
-            });
+            clearSession();
+            showAuthForms();
+          });
+
+          clearBtn.addEventListener('click', function () {
+            receivedItems = [];
+            renderReceivedList(false);
           });
 
           copyLinkBtn.addEventListener('click', function () {
             clearFeedback(linkFeedbackEl);
-            copyTextToClipboard(phoneLinkInput.value).then(function (ok) {
+            copyToClipboard(phoneLinkInput.value).then(function (ok) {
               if (ok) {
                 copyLinkBtn.textContent = 'Copied!';
                 setTimeout(function () {
                   copyLinkBtn.textContent = 'Copy link';
                 }, 1500);
               } else {
-                showFeedback(linkFeedbackEl, 'Could not copy automatically. Select the link box above to copy.', 'error');
+                showFeedback(linkFeedbackEl, 'Could not copy automatically. Select the link box to copy.', 'error');
               }
             });
           });
@@ -2341,18 +1769,18 @@
               if (navigator.share) {
                 navigator.share({
                   title: 'Text Bridge',
-                  text: 'Open Text Bridge on your phone to send text to your PC.',
+                  text: 'Open Text Bridge on your phone.',
                   url: url
                 }).catch(function (err) {
                   if (err && err.name === 'AbortError') return;
-                  copyTextToClipboard(url).then(function (ok) {
+                  copyToClipboard(url).then(function (ok) {
                     if (ok) showFeedback(linkFeedbackEl, 'Link copied to clipboard.', 'success');
                   });
                 });
                 return;
               }
             } catch (e) {}
-            copyTextToClipboard(url).then(function (ok) {
+            copyToClipboard(url).then(function (ok) {
               if (ok) {
                 showFeedback(linkFeedbackEl, 'Link copied to clipboard.', 'success');
               } else {
@@ -2361,569 +1789,263 @@
             });
           });
 
-          // Restore active PC session if reloaded in same tab
+          if (!isStorageAvailable()) {
+            showFeedback(storageErrEl, 'Browser storage (localStorage) is unavailable. Accounts and sessions cannot be saved.', 'error');
+          }
+
+          var savedAccount = restoreSavedAccount();
+          if (savedAccount) {
+            openDashboard(savedAccount);
+          }
+        }
+
+        /* ===================================================================
+           SECTION 7: SPEECH (Web Speech API)
+           =================================================================== */
+        function createSpeechManager(callbacks) {
+          var SpeechRec = null;
           try {
-            var savedRaw = window.sessionStorage.getItem(CONFIG.PC_SESSION_KEY);
-            if (savedRaw) {
-              var saved = JSON.parse(savedRaw);
-              if (saved && saved.username) {
-                var accounts = readAccounts();
-                var acc = accounts[String(saved.username).toLowerCase()];
-                if (acc && acc.roomId === saved.roomId) {
-                  enterWorkspace(acc, true);
-                }
-              }
+            SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+          } catch (e) {
+            SpeechRec = null;
+          }
+
+          var recognition = null;
+          var wantsListening = false;
+
+          function isSupported() {
+            return typeof SpeechRec === 'function';
+          }
+
+          function startRecognition() {
+            if (!isSupported()) {
+              callbacks.onUnsupported();
+              return;
             }
-          } catch (e) {}
+            try {
+              recognition = new SpeechRec();
+              recognition.lang = 'en-US';
+              recognition.continuous = true;
+              recognition.interimResults = false;
+
+              recognition.onresult = function (event) {
+                try {
+                  var finalText = '';
+                  for (var i = event.resultIndex; i < event.results.length; i++) {
+                    if (event.results[i].isFinal && event.results[i][0]) {
+                      finalText += event.results[i][0].transcript;
+                    }
+                  }
+                  if (finalText) {
+                    callbacks.onResult(finalText);
+                  }
+                } catch (e) {}
+              };
+
+              recognition.onerror = function (event) {
+                var code = event && event.error ? event.error : 'unknown';
+                if (code === 'no-speech') {
+                  return;
+                }
+                if (code === 'not-allowed' || code === 'service-not-allowed') {
+                  wantsListening = false;
+                  callbacks.onStateChange(false);
+                  callbacks.onError('Microphone permission denied. Please allow microphone access or type instead.');
+                  return;
+                }
+                if (code !== 'aborted') {
+                  callbacks.onError('Speech recognition error: ' + code + '.');
+                }
+              };
+
+              recognition.onend = function () {
+                if (wantsListening) {
+                  try {
+                    recognition.start();
+                    return;
+                  } catch (e) {}
+                }
+                wantsListening = false;
+                callbacks.onStateChange(false);
+              };
+
+              wantsListening = true;
+              recognition.start();
+              callbacks.onStateChange(true);
+            } catch (e) {
+              wantsListening = false;
+              callbacks.onStateChange(false);
+              callbacks.onError('Could not start voice dictation.');
+            }
+          }
+
+          function stop() {
+            wantsListening = false;
+            try {
+              if (recognition) recognition.stop();
+            } catch (e) {}
+            callbacks.onStateChange(false);
+          }
+
+          function toggle() {
+            if (wantsListening) {
+              stop();
+            } else {
+              startRecognition();
+            }
+          }
+
+          return {
+            isSupported: isSupported,
+            toggle: toggle,
+            stop: stop,
+            isListening: function () { return wantsListening; }
+          };
         }
 
         /* ===================================================================
            SECTION 8: PHONE UI
            =================================================================== */
-        function initPhoneController(roomId) {
-          var phoneView = document.getElementById('phone-view');
-          var statusPill = document.getElementById('phone-status-pill');
-          var statusText = document.getElementById('phone-status-text');
-          var userBar = document.getElementById('phone-user-bar');
-          var activeUsernameEl = document.getElementById('phone-active-username');
-          var signoutBtn = document.getElementById('phone-signout-btn');
-
-          var noRoomCard = document.getElementById('phone-no-room-card');
-          var authSection = document.getElementById('phone-auth-section');
-          var choiceCard = document.getElementById('phone-choice-card');
-          var chooseSigninBtn = document.getElementById('phone-choose-signin-btn');
-          var chooseSignupBtn = document.getElementById('phone-choose-signup-btn');
-
-          var signinCard = document.getElementById('phone-signin-card');
-          var signinBackBtn = document.getElementById('phone-signin-back-btn');
-          var signinForm = document.getElementById('phone-signin-form');
-          var signinEmail = document.getElementById('phone-signin-email');
-          var signinUsername = document.getElementById('phone-signin-username');
-          var signinBtn = document.getElementById('phone-signin-btn');
-          var signinMsg = document.getElementById('phone-signin-msg');
-
-          var signupCard = document.getElementById('phone-signup-card');
-          var signupBackBtn = document.getElementById('phone-signup-back-btn');
-          var signupForm = document.getElementById('phone-signup-form');
-          var signupEmail = document.getElementById('phone-signup-email');
-          var signupUsername = document.getElementById('phone-signup-username');
-          var signupBtn = document.getElementById('phone-signup-btn');
-          var signupMsg = document.getElementById('phone-signup-msg');
-
-          var composerSection = document.getElementById('phone-composer-section');
-          var textInput = document.getElementById('phone-text-input');
-          var interimBox = document.getElementById('phone-interim-box');
-          var byteCountEl = document.getElementById('phone-byte-count');
+        function initPhoneUI(room) {
+          var phoneModeEl = document.getElementById('phone-mode');
+          var invalidRoomEl = document.getElementById('phone-invalid-room');
+          var composerCardEl = document.getElementById('phone-composer-card');
+          var textareaEl = document.getElementById('phone-textarea');
           var dictateBtn = document.getElementById('phone-dictate-btn');
+          var dictateLabelEl = document.getElementById('phone-dictate-label');
+          var recDotEl = document.getElementById('phone-rec-dot');
           var sendBtn = document.getElementById('phone-send-btn');
-          var composerMsg = document.getElementById('phone-composer-msg');
+          var speechFeedbackEl = document.getElementById('phone-speech-feedback');
+          var sendFeedbackEl = document.getElementById('phone-send-feedback');
 
-          var activeAccount = null;
-          var relay = null;
-          var pendingAuthRequests = {};
-          var heartbeatTimer = null;
-          var speech = null;
+          phoneModeEl.hidden = false;
 
-          phoneView.hidden = false;
-
-          if (!roomId) {
-            noRoomCard.hidden = false;
+          if (!room) {
+            invalidRoomEl.hidden = false;
             return;
           }
 
-          authSection.hidden = false;
+          composerCardEl.hidden = false;
 
-          function setConnectionState(connected) {
-            if (connected) {
-              statusPill.classList.add('connected');
-              statusText.textContent = 'Phone connected';
-            } else {
-              statusPill.classList.remove('connected');
-              statusText.textContent = 'Waiting for PC';
-            }
-          }
-
-          function handleRelayMessage(msg) {
-            if (msg.type === 'pong') {
-              setConnectionState(true);
-              return;
-            }
-            if (msg.type === 'auth_result' && msg.requestId) {
-              var resolver = pendingAuthRequests[msg.requestId];
-              if (resolver) {
-                delete pendingAuthRequests[msg.requestId];
-                resolver(msg);
-              }
-            }
-          }
-
-          function sendRelayAuthRequest(payload) {
-            return new Promise(function (resolve) {
-              if (!relay) {
-                resolve(null);
-                return;
-              }
-              var reqId = generateRandomId(16);
-              var timer = setTimeout(function () {
-                if (pendingAuthRequests[reqId]) {
-                  delete pendingAuthRequests[reqId];
-                  resolve(null);
-                }
-              }, CONFIG.AUTH_RPC_TIMEOUT_MS);
-
-              pendingAuthRequests[reqId] = function (reply) {
-                clearTimeout(timer);
-                resolve(reply);
-              };
-
-              relay.send(Object.assign({}, payload, { id: reqId })).catch(function () {
-                clearTimeout(timer);
-                delete pendingAuthRequests[reqId];
-                resolve(null);
-              });
-            });
-          }
-
-          function updateByteCounter() {
-            var bytes = utf8ByteLength(textInput.value);
-            byteCountEl.textContent = bytes.toLocaleString() + ' / ' + CONFIG.MAX_MESSAGE_BYTES.toLocaleString() + ' bytes';
-            if (bytes > CONFIG.MAX_MESSAGE_BYTES) {
-              byteCountEl.classList.add('over-limit');
-            } else {
-              byteCountEl.classList.remove('over-limit');
-            }
-            return bytes;
-          }
-
-          function appendTranscript(chunk) {
-            var clean = String(chunk || '').trim();
-            if (!clean) return;
-            var current = textInput.value;
-            if (!current) {
-              textInput.value = clean;
-            } else if (/\s$/.test(current)) {
-              textInput.value = current + clean;
-            } else {
-              textInput.value = current + ' ' + clean;
-            }
-            updateByteCounter();
-          }
-
-          function enterComposer(account, skipFade) {
-            activeAccount = account;
-            try {
-              window.sessionStorage.setItem(CONFIG.PHONE_SESSION_KEY, JSON.stringify({
-                username: account.username,
-                roomId: roomId
-              }));
-            } catch (e) {}
-
-            function showComposer() {
-              activeUsernameEl.textContent = account.username;
-              userBar.hidden = false;
-              statusPill.hidden = false;
-              setConnectionState(false);
-              composerSection.hidden = false;
-              updateByteCounter();
-
-              if (relay) {
-                relay.send({ type: 'ping', roomId: roomId, username: account.username }).catch(function () {});
-              }
-              if (heartbeatTimer) clearInterval(heartbeatTimer);
-              heartbeatTimer = setInterval(function () {
-                if (relay && activeAccount) {
-                  relay.send({ type: 'ping', roomId: roomId, username: activeAccount.username }).catch(function () {});
-                }
-              }, CONFIG.HEARTBEAT_MS);
-            }
-
-            if (skipFade) {
-              authSection.hidden = true;
-              showComposer();
-            } else {
-              hideWithFade(authSection, showComposer);
-            }
-          }
-
-          // 1) Attach all auth & composer handlers BEFORE optional speech & relay init
-          chooseSigninBtn.addEventListener('click', function () {
-            choiceCard.hidden = true;
-            signupCard.hidden = true;
-            signinCard.hidden = false;
-            clearFeedback(signinMsg);
-            signinEmail.focus();
-          });
-
-          chooseSignupBtn.addEventListener('click', function () {
-            choiceCard.hidden = true;
-            signinCard.hidden = true;
-            signupCard.hidden = false;
-            clearFeedback(signupMsg);
-            signupEmail.focus();
-          });
-
-          signinBackBtn.addEventListener('click', function () {
-            signinCard.hidden = true;
-            choiceCard.hidden = false;
-            clearFeedback(signinMsg);
-          });
-
-          signupBackBtn.addEventListener('click', function () {
-            signupCard.hidden = true;
-            choiceCard.hidden = false;
-            clearFeedback(signupMsg);
-          });
-
-          signinForm.addEventListener('submit', function (ev) {
-            ev.preventDefault();
-            clearFeedback(signinMsg);
-
-            var emailCheck = validateEmail(signinEmail.value);
-            if (!emailCheck.ok) {
-              showFeedback(signinMsg, emailCheck.error, 'error');
-              return;
-            }
-            var userCheck = validateUsername(signinUsername.value);
-            if (!userCheck.ok) {
-              showFeedback(signinMsg, userCheck.error, 'error');
-              return;
-            }
-
-            var localAccounts = readAccounts();
-            var hasLocalRecord = Object.prototype.hasOwnProperty.call(localAccounts, userCheck.key);
-
-            if (hasLocalRecord) {
-              var localRes = signInAccountRecord(emailCheck.value, userCheck.value, {
-                requireRoomId: roomId
-              });
-              if (!localRes.ok) {
-                showFeedback(signinMsg, localRes.error, 'error');
-                return;
-              }
-              showFeedback(signinMsg, 'Signed in!', 'success');
-              enterComposer(localRes.account, false);
-              return;
-            }
-
-            // Cross-device sign-in via relay against PC's stored account & room
-            signinBtn.disabled = true;
-            signinBtn.textContent = 'Signing in...';
-            sendRelayAuthRequest({
-              type: 'auth_signin',
-              roomId: roomId,
-              email: emailCheck.value,
-              username: userCheck.value
-            }).then(function (reply) {
-              signinBtn.disabled = false;
-              signinBtn.textContent = 'Sign in';
-
-              if (!reply) {
-                showFeedback(signinMsg, 'No account matches that username and email', 'error');
-                return;
-              }
-              if (!reply.ok) {
-                showFeedback(signinMsg, reply.error || 'No account matches that username and email', 'error');
-                return;
-              }
-
-              var accounts = readAccounts();
-              var syncedAccount = reply.account || {
-                username: userCheck.value,
-                email: emailCheck.value,
-                createdAt: new Date().toISOString(),
-                sessionKey: roomId,
-                roomId: roomId
-              };
-              syncedAccount.roomId = roomId;
-              syncedAccount.sessionKey = roomId;
-              accounts[userCheck.key] = syncedAccount;
-              writeAccounts(accounts);
-
-              showFeedback(signinMsg, 'Signed in!', 'success');
-              enterComposer(syncedAccount, false);
-            });
-          });
-
-          signupForm.addEventListener('submit', function (ev) {
-            ev.preventDefault();
-            clearFeedback(signupMsg);
-
-            var emailCheck = validateEmail(signupEmail.value);
-            if (!emailCheck.ok) {
-              showFeedback(signupMsg, emailCheck.error, 'error');
-              return;
-            }
-            var userCheck = validateUsername(signupUsername.value);
-            if (!userCheck.ok) {
-              showFeedback(signupMsg, userCheck.error, 'error');
-              return;
-            }
-
-            // Check local duplicates immediately
-            var localAccounts = readAccounts();
-            if (Object.prototype.hasOwnProperty.call(localAccounts, userCheck.key)) {
-              showFeedback(signupMsg, 'That username is already taken. Please choose another.', 'error');
-              return;
-            }
-            var keys = Object.keys(localAccounts);
-            for (var i = 0; i < keys.length; i++) {
-              if (localAccounts[keys[i]] && String(localAccounts[keys[i]].email || '').toLowerCase() === emailCheck.value) {
-                showFeedback(signupMsg, 'An account with that email already exists.', 'error');
-                return;
-              }
-            }
-
-            signupBtn.disabled = true;
-            signupBtn.textContent = 'Creating...';
-            sendRelayAuthRequest({
-              type: 'auth_signup',
-              roomId: roomId,
-              email: emailCheck.value,
-              username: userCheck.value
-            }).then(function (reply) {
-              signupBtn.disabled = false;
-              signupBtn.textContent = 'Create account';
-
-              if (reply && !reply.ok) {
-                showFeedback(signupMsg, reply.error || 'Could not create account.', 'error');
-                return;
-              }
-
-              var accountToUse = null;
-              if (reply && reply.ok && reply.account) {
-                accountToUse = reply.account;
-                var latestAccounts = readAccounts();
-                if (!Object.prototype.hasOwnProperty.call(latestAccounts, userCheck.key)) {
-                  latestAccounts[userCheck.key] = accountToUse;
-                  writeAccounts(latestAccounts);
-                }
+          var speech = createSpeechManager({
+            onResult: function (chunk) {
+              var clean = String(chunk || '').trim();
+              if (!clean) return;
+              var current = textareaEl.value;
+              if (!current) {
+                textareaEl.value = clean;
+              } else if (/\s$/.test(current)) {
+                textareaEl.value = current + clean;
               } else {
-                var created = createAccountRecord(emailCheck.value, userCheck.value, roomId);
-                if (!created.ok) {
-                  showFeedback(signupMsg, created.error, 'error');
-                  return;
-                }
-                accountToUse = created.account;
+                textareaEl.value = current + ' ' + clean;
               }
-
-              showFeedback(signupMsg, 'Account created!', 'success');
-              enterComposer(accountToUse, false);
-            });
+            },
+            onStateChange: function (listening) {
+              dictateBtn.setAttribute('aria-pressed', String(listening));
+              if (listening) {
+                dictateLabelEl.textContent = 'Stop dictating';
+                recDotEl.hidden = false;
+                dictateBtn.classList.remove('btn-secondary');
+                dictateBtn.classList.add('btn-dictating');
+              } else {
+                dictateLabelEl.textContent = 'Dictate';
+                recDotEl.hidden = true;
+                dictateBtn.classList.add('btn-secondary');
+                dictateBtn.classList.remove('btn-dictating');
+              }
+            },
+            onUnsupported: function () {
+              dictateBtn.disabled = true;
+              showFeedback(speechFeedbackEl, 'Voice input is not supported in this browser. Type instead.', 'error');
+            },
+            onError: function (msg) {
+              showFeedback(speechFeedbackEl, msg, 'error');
+            }
           });
 
-          signoutBtn.addEventListener('click', function () {
-            if (speech && speech.isListening()) speech.stop();
-            if (heartbeatTimer) {
-              clearInterval(heartbeatTimer);
-              heartbeatTimer = null;
-            }
-            if (relay) {
-              relay.send({ type: 'bye', roomId: roomId }).catch(function () {});
-            }
-            activeAccount = null;
-            try {
-              window.sessionStorage.removeItem(CONFIG.PHONE_SESSION_KEY);
-            } catch (e) {}
-            textInput.value = '';
-            interimBox.textContent = '';
-            interimBox.hidden = true;
-            clearFeedback(composerMsg);
-            hideWithFade(composerSection, function () {
-              userBar.hidden = true;
-              statusPill.hidden = true;
-              authSection.hidden = false;
-              choiceCard.hidden = false;
-              signinCard.hidden = true;
-              signupCard.hidden = true;
-            });
-          });
+          if (!speech.isSupported()) {
+            dictateBtn.disabled = true;
+            showFeedback(speechFeedbackEl, 'Voice input is not supported in this browser. Type instead.', 'error');
+          }
 
-          textInput.addEventListener('input', function () {
-            updateByteCounter();
-            if (composerMsg.classList.contains('error')) {
-              clearFeedback(composerMsg);
-            }
+          dictateBtn.addEventListener('click', function () {
+            clearFeedback(speechFeedbackEl);
+            speech.toggle();
           });
 
           sendBtn.addEventListener('click', function () {
-            clearFeedback(composerMsg);
-            var text = textInput.value;
-            if (!text || !text.trim()) {
-              showFeedback(composerMsg, 'Type or dictate a message before sending.', 'error');
-              textInput.focus();
+            clearFeedback(sendFeedbackEl);
+            var trimmed = textareaEl.value.trim();
+            if (!trimmed) {
+              showFeedback(sendFeedbackEl, 'Nothing to send yet.', 'error');
+              textareaEl.focus();
               return;
             }
 
-            var bytes = utf8ByteLength(text);
-            if (bytes > CONFIG.MAX_MESSAGE_BYTES) {
-              showFeedback(
-                composerMsg,
-                'Message is too long (' + bytes.toLocaleString() + ' bytes). Maximum allowed is 3,500 bytes.',
-                'error'
-              );
+            var bodyPreview = JSON.stringify({ type: 'text', text: trimmed });
+            if (utf8ByteLength(bodyPreview) > CONFIG.MAX_BODY_BYTES) {
+              showFeedback(sendFeedbackEl, 'Text is too long. Please shorten it.', 'error');
               return;
             }
 
-            if (!relay) {
-              showFeedback(composerMsg, 'Connection is not ready. Please reload and try again.', 'error');
-              return;
-            }
-
-            if (speech && speech.isListening()) {
+            if (speech.isListening()) {
               speech.stop();
             }
 
             sendBtn.disabled = true;
             sendBtn.textContent = 'Sending...';
-            relay.send({
-              type: 'text',
-              roomId: roomId,
-              username: activeAccount ? activeAccount.username : '',
-              text: text
-            }).then(function () {
+
+            sendTextToRelay(room, trimmed).then(function () {
               sendBtn.disabled = false;
-              sendBtn.textContent = 'Send';
-              textInput.value = '';
-              interimBox.textContent = '';
-              interimBox.hidden = true;
-              updateByteCounter();
-              showFeedback(composerMsg, 'Sent to your PC', 'success');
-              setConnectionState(true);
-            }).catch(function () {
+              sendBtn.textContent = 'Send to PC';
+              textareaEl.value = '';
+              showFeedback(sendFeedbackEl, 'Sent to your PC.', 'success');
+            }).catch(function (err) {
               sendBtn.disabled = false;
-              sendBtn.textContent = 'Send';
-              showFeedback(composerMsg, 'Failed to send to your PC. Your text was kept—please try again.', 'error');
+              sendBtn.textContent = 'Send to PC';
+              var message = (err && err.message) ? err.message : 'Failed to send text.';
+              showFeedback(sendFeedbackEl, message, 'error');
             });
-          });
-
-          dictateBtn.addEventListener('click', function () {
-            clearFeedback(composerMsg);
-            if (!speech || !speech.isSupported()) {
-              showFeedback(
-                composerMsg,
-                'Voice dictation is not supported in this browser. Please type your message instead.',
-                'error'
-              );
-              textInput.focus();
-              return;
-            }
-            speech.toggle();
-          });
-
-          // 2) Initialize optional features (Relay + Speech) in isolated try/catch
-          try {
-            relay = createRelay({
-              roomId: roomId,
-              role: 'phone',
-              onMessage: handleRelayMessage
-            });
-          } catch (e) {}
-
-          try {
-            speech = createSpeechController({
-              onFinal: function (chunk) {
-                appendTranscript(chunk);
-              },
-              onInterim: function (interim) {
-                var clean = String(interim || '').trim();
-                if (clean) {
-                  interimBox.textContent = clean;
-                  interimBox.hidden = false;
-                } else {
-                  interimBox.textContent = '';
-                  interimBox.hidden = true;
-                }
-              },
-              onStateChange: function (isListening) {
-                dictateBtn.textContent = isListening ? 'Stop' : 'Dictate';
-                dictateBtn.setAttribute('aria-pressed', String(isListening));
-                if (isListening) {
-                  dictateBtn.classList.remove('btn-secondary');
-                  dictateBtn.classList.add('btn-dictate-active');
-                } else {
-                  dictateBtn.classList.add('btn-secondary');
-                  dictateBtn.classList.remove('btn-dictate-active');
-                }
-              },
-              onUnsupported: function () {
-                showFeedback(
-                  composerMsg,
-                  'Voice dictation is not supported in this browser. Please type your message instead.',
-                  'error'
-                );
-              },
-              onError: function (msg) {
-                showFeedback(composerMsg, msg, 'error');
-              }
-            });
-
-            if (!speech.isSupported()) {
-              dictateBtn.disabled = false; // Keep clickable to show clear message if tapped
-              showFeedback(
-                composerMsg,
-                'Voice dictation is not supported in this browser. Type your message above to send.',
-                'error'
-              );
-            }
-          } catch (e) {}
-
-          // Restore active phone session if reloaded in same tab
-          try {
-            var savedRaw = window.sessionStorage.getItem(CONFIG.PHONE_SESSION_KEY);
-            if (savedRaw) {
-              var saved = JSON.parse(savedRaw);
-              if (saved && saved.username && saved.roomId === roomId) {
-                var accounts = readAccounts();
-                var acc = accounts[String(saved.username).toLowerCase()];
-                if (acc) {
-                  enterComposer(acc, true);
-                }
-              }
-            }
-          } catch (e) {}
-
-          window.addEventListener('beforeunload', function () {
-            try {
-              if (relay && activeAccount) {
-                relay.send({ type: 'bye', roomId: roomId }).catch(function () {});
-              }
-            } catch (e) {}
           });
         }
 
         /* ===================================================================
-           SECTION 9: INITIALIZATION & TEST HOOK
+           SECTION 9: INITIALIZATION
            =================================================================== */
         if (typeof globalThis !== 'undefined' && typeof globalThis.__TB_EXPORT__ === 'function') {
           globalThis.__TB_EXPORT__({
             CONFIG: CONFIG,
-            utf8ByteLength: utf8ByteLength,
-            generateRandomId: generateRandomId,
             parseModeFromSearch: parseModeFromSearch,
-            readAccounts: readAccounts,
-            writeAccounts: writeAccounts,
+            utf8ByteLength: utf8ByteLength,
+            generateRoomId: generateRoomId,
             validateEmail: validateEmail,
             validateUsername: validateUsername,
-            createAccountRecord: createAccountRecord,
-            signInAccountRecord: signInAccountRecord,
+            createAccount: createAccount,
+            signInAccount: signInAccount,
+            restoreSavedAccount: restoreSavedAccount,
+            readAccounts: readAccounts,
+            readSession: readSession,
+            clearSession: clearSession,
+            buildTopic: buildTopic,
+            sendTextToRelay: sendTextToRelay,
             QR: QR
           });
           return;
         }
 
-        function init() {
+        function initApp() {
           var route = parseModeFromSearch(window.location.search);
           if (route.mode === 'phone') {
-            initPhoneController(route.roomId);
+            initPhoneUI(route.room);
           } else {
-            initPcController();
+            initPcUI();
           }
         }
 
         if (document.readyState === 'loading') {
-          document.addEventListener('DOMContentLoaded', init);
+          document.addEventListener('DOMContentLoaded', initApp);
         } else {
-          init();
+          initApp();
         }
       })();
     </script>
